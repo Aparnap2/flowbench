@@ -9,6 +9,34 @@ Source of every default below: n8n's own documentation, fetched 2026-12-03.
 - <https://docs.n8n.io/deploy/host-n8n/configure-n8n/basic-configuration/use-environment-variables/executions.md>
 - <https://docs.n8n.io/deploy/host-n8n/configure-n8n/choose-n8ns-database.md>
 
+## Frozen capability matrix
+
+Verified 2026-12-03 against the deployed stack
+(`docs/operations/queue-mode-verification.md`). This table is the contract the
+benchmark reports against; do not upgrade a "not provided" row into a "verified"
+one without a new experiment.
+
+| Capability | n8n 3.4.3 queue mode |
+|---|---|
+| PostgreSQL persistence | **Verified** |
+| Redis-backed dispatch | **Verified** |
+| Queue waiting while worker stopped | **Verified** |
+| Worker readiness | **Verified** |
+| Active execution recovery | **Execution marked `crashed`** |
+| Automatic stalled-job retry | **Not provided in observed configuration** (`maxStalledCount: 0`) |
+| Exactly-once external side effects | **Not guaranteed** |
+
+Two concepts the reports must keep separate:
+
+- **Durable dispatch** — an accepted event survives the worker being unavailable
+  and is eventually handed to a worker. n8n provides this.
+- **Durable completion** — an execution interrupted mid-flight is resumed or
+  retried until it terminates. n8n does not provide this.
+
+`N8N_EXECUTIONS_QUEUE_RECOVERY_INTERVAL` is a **recovery-check interval**, not a
+retry interval. It controls how often n8n looks for executions to amend, not
+whether a workflow is re-run. Never describe it as a retry setting.
+
 ## Topology (MVP)
 
 | Component | Count | Notes |

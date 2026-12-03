@@ -39,10 +39,12 @@ e2e: ## Run end-to-end benchmark tests
 test: ## Run all non-e2e tests
 	uv run pytest -m "not e2e"
 
-env: ## Create .env with a generated n8n encryption key (never overwrites)
+env: ## Create .env with generated n8n secrets (never overwrites)
 	@test -f .env || { cp .env.example .env; key=$$(openssl rand -hex 32); \
+		pw=$$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-24); \
 		sed -i "s|^N8N_ENCRYPTION_KEY=.*|N8N_ENCRYPTION_KEY=$$key|" .env; \
-		echo "Created .env with a generated N8N_ENCRYPTION_KEY"; }
+		sed -i "s|^N8N_OWNER_PASSWORD=.*|N8N_OWNER_PASSWORD=$$pw|" .env; \
+		echo "Created .env with generated N8N_ENCRYPTION_KEY and N8N_OWNER_PASSWORD"; }
 
 up: env ## Start the local stack
 	@test -f docker-compose.yml || { echo "docker-compose.yml is missing"; exit 1; }
