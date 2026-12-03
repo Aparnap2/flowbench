@@ -1,0 +1,11 @@
+# Enrichment returns 429 with Retry-After on the first attempt.
+version: 1
+name: rate-limit
+target: enrichment
+mockoon_env: rate-limit
+expected_behavior: "Honours Retry-After and recovers within the retry budget."
+verified_outcome: true
+parameters:
+  fail_attempts: 1
+  failure_status: 429
+  retry_after_seconds: 1

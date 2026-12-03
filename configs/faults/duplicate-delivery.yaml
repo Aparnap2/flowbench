@@ -1,0 +1,10 @@
+# The controller delivers the same event_id more than once.
+version: 1
+name: duplicate-delivery
+target: controller
+mockoon_env: none
+expected_behavior: "All deliveries converge to one row; no duplicate create in the audit log."
+verified_outcome: true
+parameters:
+  duplicate_factor: 2
+  concurrent: true

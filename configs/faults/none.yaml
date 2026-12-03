@@ -1,0 +1,9 @@
+# Baseline: no injected fault. Both implementations must produce equivalent
+# verified CRM state for the same dataset.
+version: 1
+name: none
+target: none
+mockoon_env: none
+expected_behavior: "Every valid event is processed normally and verified."
+verified_outcome: true
+parameters: {}

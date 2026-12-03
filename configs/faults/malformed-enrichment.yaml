@@ -1,0 +1,10 @@
+# Enrichment returns 200 with a body that fails schema validation.
+version: 1
+name: malformed-enrichment
+target: enrichment
+mockoon_env: malformed
+expected_behavior: "One retry, then unavailable + needs_review + escalated; never a false success."
+verified_outcome: false
+parameters:
+  invalid_json: true
+  fail_attempts: 1

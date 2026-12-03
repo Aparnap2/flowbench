@@ -1,0 +1,669 @@
+# FlowBench Layer B — researched vendor economics.
+#
+# These values are for economic MODELLING only. Measured benchmark runs use
+# configs/cost-model.yaml (Layer A) and never call a live vendor.
+#
+# Every row cites a source in `sources`. `confidence` is one of:
+#   published   — the vendor states this number directly
+#   calculated  — arithmetic on published numbers (recomputed on load)
+#   estimated   — a FlowBench assumption
+#   unknown     — the vendor does not publish it (never replaced with a guess)
+#
+# Research: docs/research/real-world-pricing-and-limits.md (access date below).
+version: 1
+research_version: "2026-12-03"
+accessed_on: 2026-12-03
+currency: USD
+
+fx:
+  base: EUR
+  quote: USD
+  rate: 1.0856
+  as_of: 2026-12-02
+  source_id: ecb-fx
+
+sources:
+  pdl-pricing:
+    title: "Person Data pricing, plans and credits"
+    publisher: "People Data Labs"
+    url: "https://www.peopledatalabs.com/pricing"
+    accessed_on: 2026-12-03
+  pdl-rate-limits:
+    title: "Usage limits and rate limiting"
+    publisher: "People Data Labs"
+    url: "https://docs.peopledatalabs.com/docs/rate-limiting"
+    accessed_on: 2026-12-03
+  hunter-pricing:
+    title: "Hunter plans and pricing"
+    publisher: "Hunter"
+    url: "https://hunter.io/pricing"
+    accessed_on: 2026-12-03
+  hunter-docs:
+    title: "Hunter API documentation"
+    publisher: "Hunter"
+    url: "https://hunter.io/api-documentation"
+    accessed_on: 2026-12-03
+  apollo-pricing:
+    title: "Apollo pricing plans"
+    publisher: "Apollo.io"
+    url: "https://www.apollo.io/pricing"
+    accessed_on: 2026-12-03
+  apollo-api-pricing:
+    title: "API pricing and credits"
+    publisher: "Apollo.io"
+    url: "https://docs.apollo.io/docs/api-pricing"
+    accessed_on: 2026-12-03
+  apollo-rate-limits:
+    title: "API rate limits"
+    publisher: "Apollo.io"
+    url: "https://docs.apollo.io/docs/rate-limits"
+    accessed_on: 2026-12-03
+  hubspot-usage:
+    title: "API usage guidelines and limits"
+    publisher: "HubSpot"
+    url: "https://developers.hubspot.com/docs/api/usage-details"
+    accessed_on: 2026-12-03
+  hubspot-catalog:
+    title: "HubSpot product and services catalog"
+    publisher: "HubSpot"
+    url: "https://legal.hubspot.com/hubspot-product-and-services-catalog"
+    accessed_on: 2026-12-03
+  salesforce-pricing:
+    title: "Salesforce Sales pricing"
+    publisher: "Salesforce"
+    url: "https://www.salesforce.com/sales/pricing/"
+    accessed_on: 2026-12-03
+  salesforce-limits:
+    title: "API request limits and allocations"
+    publisher: "Salesforce"
+    url: "https://developer.salesforce.com/docs/platform/salesforce-app-limits-cheatsheet/guide/salesforce-app-limits-platform-api.html"
+    accessed_on: 2026-12-03
+  zoho-pricing:
+    title: "Zoho CRM pricing"
+    publisher: "Zoho"
+    url: "https://www.zoho.com/crm/zohocrm-pricing.html"
+    accessed_on: 2026-12-03
+  do-droplets:
+    title: "DigitalOcean Droplet pricing"
+    publisher: "DigitalOcean"
+    url: "https://www.digitalocean.com/pricing/droplets"
+    accessed_on: 2026-12-03
+  do-managed-databases:
+    title: "DigitalOcean Managed Databases pricing"
+    publisher: "DigitalOcean"
+    url: "https://www.digitalocean.com/pricing/managed-databases"
+    accessed_on: 2026-12-03
+  do-bandwidth:
+    title: "Bandwidth billing"
+    publisher: "DigitalOcean"
+    url: "https://docs.digitalocean.com/products/billing/bandwidth/"
+    accessed_on: 2026-12-03
+  aws-lightsail:
+    title: "Amazon Lightsail pricing"
+    publisher: "AWS"
+    url: "https://aws.amazon.com/lightsail/pricing/"
+    accessed_on: 2026-12-03
+  fly-pricing:
+    title: "Fly.io pricing"
+    publisher: "Fly.io"
+    url: "https://fly.io/docs/about/pricing/"
+    accessed_on: 2026-12-03
+  hetzner-cloud:
+    title: "Hetzner Cloud pricing (regular performance)"
+    publisher: "Hetzner"
+    url: "https://www.hetzner.com/cloud/regular-performance/"
+    accessed_on: 2026-12-03
+  neon-pricing:
+    title: "Neon pricing"
+    publisher: "Neon"
+    url: "https://neon.com/pricing"
+    accessed_on: 2026-12-03
+  ecb-fx:
+    title: "ECB euro foreign exchange reference rates"
+    publisher: "European Central Bank"
+    url: "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+    accessed_on: 2026-12-03
+
+prices:
+  - id: pdl-free
+    provider: People Data Labs
+    product: Person Data — Free
+    category: enrichment
+    pricing_model: free tier
+    billing_period: monthly
+    list_price: 0.0
+    quantity_included: 100
+    unit: credit
+    effective_usd_per_unit: 0.0
+    confidence: published
+    source_id: pdl-pricing
+    notes: "Up to 100 credits/mo; contact data obfuscated."
+
+  - id: pdl-pro
+    provider: People Data Labs
+    product: Person Data — Pro
+    category: enrichment
+    pricing_model: subscription credits
+    billing_period: monthly
+    list_price: 98.0
+    quantity_included: 350
+    unit: credit
+    effective_usd_per_unit: 0.28
+    confidence: calculated
+    source_id: pdl-pricing
+    notes: "Entry price; volume discounts are not published."
+
+  - id: hunter-free
+    provider: Hunter
+    product: Free
+    category: enrichment
+    pricing_model: free tier
+    billing_period: monthly
+    list_price: 0.0
+    quantity_included: 50
+    unit: credit
+    effective_usd_per_unit: 0.0
+    confidence: published
+    source_id: hunter-pricing
+
+  - id: hunter-starter-monthly
+    provider: Hunter
+    product: Starter (monthly)
+    category: enrichment
+    pricing_model: subscription credits
+    billing_period: monthly
+    list_price: 49.0
+    quantity_included: 2000
+    unit: credit
+    effective_usd_per_unit: 0.0245
+    confidence: calculated
+    source_id: hunter-pricing
+    notes: "Email found = 1 credit; verified = 0.5 credit."
+
+  - id: hunter-starter-annual
+    provider: Hunter
+    product: Starter (annual)
+    category: enrichment
+    pricing_model: subscription credits
+    billing_period: annual
+    list_price: 408.0
+    quantity_included: 24000
+    unit: credit
+    effective_usd_per_unit: 0.017
+    confidence: calculated
+    source_id: hunter-pricing
+
+  - id: hunter-growth-monthly
+    provider: Hunter
+    product: Growth (monthly)
+    category: enrichment
+    pricing_model: subscription credits
+    billing_period: monthly
+    list_price: 149.0
+    quantity_included: 10000
+    unit: credit
+    effective_usd_per_unit: 0.0149
+    confidence: calculated
+    source_id: hunter-pricing
+
+  - id: hunter-scale-monthly
+    provider: Hunter
+    product: Scale (monthly)
+    category: enrichment
+    pricing_model: subscription credits
+    billing_period: monthly
+    list_price: 299.0
+    quantity_included: 25000
+    unit: credit
+    effective_usd_per_unit: 0.01196
+    confidence: calculated
+    source_id: hunter-pricing
+
+  - id: apollo-free
+    provider: Apollo.io
+    product: Free
+    category: enrichment
+    pricing_model: free tier
+    billing_period: annual
+    list_price: 0.0
+    quantity_included: 900
+    unit: credit
+    effective_usd_per_unit: 0.0
+    confidence: published
+    source_id: apollo-pricing
+    notes: "900 credits per seat per year, granted monthly."
+
+  - id: apollo-basic
+    provider: Apollo.io
+    product: Basic (annual)
+    category: enrichment
+    pricing_model: seat subscription with credits
+    billing_period: annual
+    list_price: 588.0
+    quantity_included: 30000
+    unit: credit
+    effective_usd_per_unit: 0.0196
+    confidence: calculated
+    source_id: apollo-pricing
+    notes: "$49/seat/mo billed annually; 30,000 credits/seat/yr."
+
+  - id: apollo-professional
+    provider: Apollo.io
+    product: Professional (annual)
+    category: enrichment
+    pricing_model: seat subscription with credits
+    billing_period: annual
+    list_price: 948.0
+    quantity_included: 48000
+    unit: credit
+    effective_usd_per_unit: 0.01975
+    confidence: calculated
+    source_id: apollo-pricing
+    notes: "$79/seat/mo billed annually; 48,000 credits/seat/yr."
+
+  - id: hubspot-credit
+    provider: HubSpot
+    product: HubSpot Credits (pay-as-you-go)
+    category: crm
+    pricing_model: credit overage
+    billing_period: per_use
+    list_price: 0.01
+    unit: credit
+    effective_usd_per_unit: 0.01
+    confidence: published
+    source_id: hubspot-catalog
+    notes: "Invoiced in increments of 10 credits. Record CRUD is not metered."
+
+  - id: salesforce-free
+    provider: Salesforce
+    product: Free Suite
+    category: crm
+    pricing_model: seat subscription
+    billing_period: monthly
+    list_price: 0.0
+    quantity_included: 1
+    unit: user_month
+    effective_usd_per_unit: 0.0
+    confidence: published
+    source_id: salesforce-pricing
+
+  - id: salesforce-starter
+    provider: Salesforce
+    product: Starter Suite
+    category: crm
+    pricing_model: seat subscription
+    billing_period: monthly
+    list_price: 25.0
+    quantity_included: 1
+    unit: user_month
+    effective_usd_per_unit: 25.0
+    confidence: published
+    source_id: salesforce-pricing
+
+  - id: salesforce-pro
+    provider: Salesforce
+    product: Pro Suite
+    category: crm
+    pricing_model: seat subscription
+    billing_period: monthly
+    list_price: 100.0
+    quantity_included: 1
+    unit: user_month
+    effective_usd_per_unit: 100.0
+    confidence: published
+    source_id: salesforce-pricing
+
+  - id: zoho-crm-plus
+    provider: Zoho
+    product: CRM Plus
+    category: crm
+    pricing_model: seat subscription
+    billing_period: monthly
+    list_price: 20.0
+    quantity_included: 1
+    unit: user_month
+    effective_usd_per_unit: 20.0
+    confidence: published
+    source_id: zoho-pricing
+    notes: "Page states 'starts at $20 /user/month'."
+
+  - id: do-basic-512mib
+    provider: DigitalOcean
+    product: Basic Droplet 512 MiB / 1 vCPU
+    category: infrastructure
+    pricing_model: hourly with monthly cap
+    billing_period: monthly
+    list_price: 4.0
+    quantity_included: 672
+    unit: hour
+    effective_usd_per_unit: 0.00595
+    confidence: calculated
+    source_id: do-droplets
+    notes: "Hourly rate 0.00595; DigitalOcean uses a 672-hour month."
+
+  - id: do-basic-4gib
+    provider: DigitalOcean
+    product: Basic Droplet 4 GiB / 2 vCPU
+    category: infrastructure
+    pricing_model: hourly with monthly cap
+    billing_period: monthly
+    list_price: 24.0
+    quantity_included: 672
+    unit: hour
+    effective_usd_per_unit: 0.03571
+    confidence: calculated
+    source_id: do-droplets
+
+  - id: do-managed-pg-1gib
+    provider: DigitalOcean
+    product: Managed PostgreSQL 1 GiB / 1 vCPU
+    category: infrastructure
+    pricing_model: hourly with monthly cap
+    billing_period: monthly
+    list_price: 15.15
+    quantity_included: 672
+    unit: hour
+    effective_usd_per_unit: 0.02254
+    confidence: calculated
+    source_id: do-managed-databases
+
+  - id: do-pg-storage
+    provider: DigitalOcean
+    product: Managed PostgreSQL storage
+    category: infrastructure
+    pricing_model: per GiB-month
+    billing_period: monthly
+    list_price: 0.215
+    quantity_included: 1
+    unit: gb_month
+    effective_usd_per_unit: 0.215
+    confidence: published
+    source_id: do-managed-databases
+
+  - id: do-egress
+    provider: DigitalOcean
+    product: Outbound transfer overage
+    category: infrastructure
+    pricing_model: per GiB
+    billing_period: per_use
+    list_price: 0.01
+    unit: gb
+    effective_usd_per_unit: 0.01
+    confidence: published
+    source_id: do-bandwidth
+
+  - id: lightsail-4gib
+    provider: AWS
+    product: Lightsail 4 GiB / 2 vCPU
+    category: infrastructure
+    pricing_model: monthly plan
+    billing_period: monthly
+    list_price: 24.0
+    unit: hour
+    confidence: published
+    source_id: aws-lightsail
+    notes: "Monthly plan only; no published hourly rate on the pricing table."
+
+  - id: fly-shared-1gib
+    provider: Fly.io
+    product: shared-cpu-1x 1 GB
+    category: infrastructure
+    pricing_model: per-second usage
+    billing_period: monthly
+    list_price: 6.70
+    unit: hour
+    confidence: published
+    source_id: fly-pricing
+    notes: "Billed by the second; monthly figure is for continuous use."
+
+  - id: hetzner-cpx02
+    provider: Hetzner
+    product: CPX02 (shared AMD, 1 vCPU / 1 GB / 20 GB NVMe)
+    category: infrastructure
+    pricing_model: hourly with monthly cap
+    billing_period: monthly
+    price_currency: EUR
+    list_price: 5.49
+    unit: hour
+    effective_usd_per_unit: 0.00955
+    confidence: calculated
+    source_id: hetzner-cloud
+    notes: >-
+      €5.49/mo and €0.0088/hr excl. VAT. USD figure = 0.0088 × 1.0856.
+      Quantity is omitted because the monthly cap does not reconcile to a
+      whole-hour month on the page.
+
+  - id: neon-compute
+    provider: Neon
+    product: Serverless Postgres compute
+    category: infrastructure
+    pricing_model: per CU-hour
+    billing_period: hourly
+    list_price: 0.106
+    unit: hour
+    effective_usd_per_unit: 0.106
+    confidence: published
+    source_id: neon-pricing
+
+  - id: neon-storage
+    provider: Neon
+    product: Serverless Postgres storage
+    category: infrastructure
+    pricing_model: per GB-month
+    billing_period: monthly
+    list_price: 0.35
+    quantity_included: 1
+    unit: gb_month
+    effective_usd_per_unit: 0.35
+    confidence: published
+    source_id: neon-pricing
+
+rate_limits:
+  - id: apollo-free
+    provider: Apollo.io
+    scope: "free plan, all endpoints"
+    requests_per_minute: 50
+    requests_per_hour: 200
+    requests_per_day: 600
+    exhausted_status: 429
+    retry_after_header: true
+    rate_limit_headers:
+      [x-rate-limit-limit, x-minute-requests-left, x-hourly-requests-left, x-24-hour-requests-left, retry-after]
+    source_id: apollo-rate-limits
+
+  - id: apollo-basic
+    provider: Apollo.io
+    scope: "Basic and Professional plans, all endpoints"
+    requests_per_minute: 200
+    requests_per_hour: 400
+    requests_per_day: 2000
+    exhausted_status: 429
+    retry_after_header: true
+    rate_limit_headers:
+      [x-rate-limit-limit, x-minute-requests-left, x-hourly-requests-left, x-24-hour-requests-left, retry-after]
+    source_id: apollo-rate-limits
+
+  - id: apollo-organization
+    provider: Apollo.io
+    scope: "Organization plan, all endpoints"
+    requests_per_minute: 200
+    requests_per_hour: 600
+    requests_per_day: 6000
+    exhausted_status: 429
+    retry_after_header: true
+    rate_limit_headers:
+      [x-rate-limit-limit, x-minute-requests-left, x-hourly-requests-left, x-24-hour-requests-left, retry-after]
+    source_id: apollo-rate-limits
+
+  - id: apollo-enrichment-paid
+    provider: Apollo.io
+    scope: "paid enrichment endpoints"
+    requests_per_minute: 1000
+    exhausted_status: 429
+    retry_after_header: true
+    rate_limit_headers: [retry-after]
+    source_id: apollo-rate-limits
+    notes: "No hourly or daily limit published for paid enrichment."
+
+  - id: hubspot-private-free
+    provider: HubSpot
+    scope: "privately distributed app, Free/Starter, per app burst"
+    requests_per_day: 250000
+    burst_window_seconds: 10
+    burst_requests: 100
+    exhausted_status: 429
+    retry_after_header: false
+    rate_limit_headers:
+      [X-HubSpot-RateLimit-Daily, X-HubSpot-RateLimit-Daily-Remaining, X-HubSpot-RateLimit-Interval-Milliseconds, X-HubSpot-RateLimit-Max, X-HubSpot-RateLimit-Remaining]
+    source_id: hubspot-usage
+    notes: "Daily limit is shared across apps in the account. Retry-After is not documented."
+
+  - id: hubspot-private-pro
+    provider: HubSpot
+    scope: "privately distributed app, Professional, per app burst"
+    requests_per_day: 625000
+    burst_window_seconds: 10
+    burst_requests: 190
+    exhausted_status: 429
+    retry_after_header: false
+    rate_limit_headers:
+      [X-HubSpot-RateLimit-Daily, X-HubSpot-RateLimit-Daily-Remaining, X-HubSpot-RateLimit-Interval-Milliseconds, X-HubSpot-RateLimit-Max, X-HubSpot-RateLimit-Remaining]
+    source_id: hubspot-usage
+
+  - id: hubspot-private-enterprise
+    provider: HubSpot
+    scope: "privately distributed app, Enterprise, per app burst"
+    requests_per_day: 1000000
+    burst_window_seconds: 10
+    burst_requests: 190
+    exhausted_status: 429
+    retry_after_header: false
+    rate_limit_headers:
+      [X-HubSpot-RateLimit-Daily, X-HubSpot-RateLimit-Daily-Remaining, X-HubSpot-RateLimit-Interval-Milliseconds, X-HubSpot-RateLimit-Max, X-HubSpot-RateLimit-Remaining]
+    source_id: hubspot-usage
+
+  - id: hubspot-oauth-public
+    provider: HubSpot
+    scope: "public OAuth app distributed via marketplace"
+    burst_window_seconds: 10
+    burst_requests: 110
+    exhausted_status: 429
+    retry_after_header: false
+    rate_limit_headers:
+      [X-HubSpot-RateLimit-Interval-Milliseconds, X-HubSpot-RateLimit-Max, X-HubSpot-RateLimit-Remaining]
+    source_id: hubspot-usage
+    notes: "Daily limit is not published for this app type on the usage page."
+
+  - id: pdl-per-key
+    provider: People Data Labs
+    scope: "per API key, per endpoint, fixed window"
+    exhausted_status: 429
+    retry_after_header: false
+    rate_limit_headers:
+      [x-ratelimit-limit, x-ratelimit-remaining, x-ratelimit-reset, x-totallimit-limit, x-totallimit-remaining, x-totallimit-overages-remaining, x-totallimit-purchased-remaining]
+    source_id: pdl-rate-limits
+    notes: >-
+      Numeric limit is account-specific (dashboard); docs only give an example
+      of 100/min, so it is recorded as unknown. Exhausted credits return 402,
+      not 429.
+
+  - id: hunter-enrichment
+    provider: Hunter
+    scope: "Combined Enrichment and Domain Search endpoints"
+    requests_per_minute: 500
+    burst_window_seconds: 1
+    burst_requests: 15
+    exhausted_status: 403
+    retry_after_header: false
+    rate_limit_headers: []
+    source_id: hunter-docs
+    notes: "Hunter returns 403 for rate limiting and 429 for exhausted usage."
+
+  - id: hunter-discover
+    provider: Hunter
+    scope: "Discover endpoint"
+    requests_per_minute: 50
+    burst_window_seconds: 1
+    burst_requests: 5
+    exhausted_status: 403
+    retry_after_header: false
+    rate_limit_headers: []
+    source_id: hunter-docs
+
+  - id: salesforce-enterprise
+    provider: Salesforce
+    scope: "Enterprise / Professional with API access, org-wide per 24h"
+    requests_per_day: 100000
+    exhausted_status: 403
+    retry_after_header: false
+    rate_limit_headers: []
+    source_id: salesforce-limits
+    notes: >-
+      Base 100,000 + (licenses × 1,000) + purchased API call add-ons per 24h.
+      Unlimited/Performance use 5,000 per license. No per-second burst is
+      documented on that page.
+
+  - id: salesforce-developer
+    provider: Salesforce
+    scope: "Developer Edition, org-wide per 24h"
+    requests_per_day: 15000
+    exhausted_status: 403
+    retry_after_header: false
+    rate_limit_headers: []
+    source_id: salesforce-limits
+
+scenarios:
+  - id: apollo-basic
+    label: "Apollo Basic + Salesforce Pro seat"
+    events: 1000
+    unit_price_id: apollo-basic
+    unit_price_usd_per_call: 0.0196
+    retry:
+      max_attempts: 3
+      transient_failure_rate: 0.05
+    verified_outcome_rate: 0.95
+    run_hours: 0.5
+    infra_hourly_usd: 0.03571
+    crm_seat_monthly_usd: 100.0
+    rpm_limit: 200
+    human_minutes: 0.0
+    human_hourly_usd: 60.0
+    recovery_minutes: 0.0
+    notes: >-
+      95% verified assumes the profile's 5% invalid share and no fault losses.
+      Replace with the measured rate before publishing any projection.
+
+  - id: hunter-starter
+    label: "Hunter Starter (monthly) + Salesforce Pro seat"
+    events: 1000
+    unit_price_id: hunter-starter-monthly
+    unit_price_usd_per_call: 0.0245
+    retry:
+      max_attempts: 3
+      transient_failure_rate: 0.05
+    verified_outcome_rate: 0.95
+    run_hours: 0.5
+    infra_hourly_usd: 0.03571
+    crm_seat_monthly_usd: 100.0
+    rpm_limit: 500
+    human_minutes: 0.0
+    human_hourly_usd: 60.0
+    recovery_minutes: 0.0
+
+  - id: pdl-pro
+    label: "People Data Labs Pro + Salesforce Pro seat"
+    events: 1000
+    unit_price_id: pdl-pro
+    unit_price_usd_per_call: 0.28
+    retry:
+      max_attempts: 3
+      transient_failure_rate: 0.05
+    verified_outcome_rate: 0.95
+    run_hours: 0.5
+    infra_hourly_usd: 0.03571
+    crm_seat_monthly_usd: 100.0
+    rpm_limit: null
+    human_minutes: 0.0
+    human_hourly_usd: 60.0
+    recovery_minutes: 0.0
+    notes: "PDL per-key rate limit is not published, so queueing is not modelled."

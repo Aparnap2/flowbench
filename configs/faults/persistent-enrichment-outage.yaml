@@ -1,0 +1,10 @@
+# Enrichment always fails. The retry budget must stop, not loop.
+version: 1
+name: persistent-enrichment-outage
+target: enrichment
+mockoon_env: persistent-outage
+expected_behavior: "Bounded stop; unavailable + escalated; never a false success."
+verified_outcome: false
+parameters:
+  always_fail: true
+  failure_status: 503

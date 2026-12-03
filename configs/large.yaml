@@ -1,0 +1,50 @@
+# FlowBench profile: large (alias: stress)
+# Throughput/scaling profile. One repetition by default; override explicitly.
+version: 1
+name: large
+aliases: [stress]
+contract_version: lead-crm/v1
+repetitions: 1
+
+workload:
+  events: 10000
+  concurrency: 50
+  seed: 20261203
+  duplicate_delivery_pct: 10.0
+  repeat_lead_pct: 5.0
+  invalid_pct: 5.0
+  enrichment_latency_ms: 25
+
+timeouts:
+  connect_ms: 500
+  read_ms: 2000
+  total_ms: 5000
+
+retry:
+  max_attempts: 3
+  base_delay_ms: 200
+  multiplier: 2.0
+  jitter_ms: 100
+  max_delay_ms: 2000
+  retry_on_status: [429, 500, 502, 503, 504]
+  retry_on_errors: [timeout, connection_error]
+  malformed_max_retries: 1
+  honor_retry_after: true
+  max_retry_after_seconds: 5
+
+delivery:
+  acknowledgement: after_receipt_commit
+  redelivery_budget: 3
+  drain_timeout_ms: 30000
+  terminal_states: [verified, rejected, superseded, escalated]
+
+infra:
+  implementations: {cpus: 2.0, memory_mb: 1024}
+  postgres: {cpus: 1.0, memory_mb: 1024}
+  mockoon: {cpus: 0.5, memory_mb: 256}
+  crm: {cpus: 0.5, memory_mb: 256}
+
+reporting:
+  p95_min_sample: 100
+  p99_min_sample: 1000
+  verified_outcome_unit: business_key

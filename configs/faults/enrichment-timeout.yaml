@@ -1,0 +1,10 @@
+# Enrichment responds later than the configured read timeout.
+version: 1
+name: enrichment-timeout
+target: enrichment
+mockoon_env: timeout
+expected_behavior: "Client times out, retries, and recovers without duplicate CRM rows."
+verified_outcome: true
+parameters:
+  fail_attempts: 1
+  delay_ms: 5000

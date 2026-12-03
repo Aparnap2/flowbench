@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 65 |
-| Completed | 1 |
+| Completed | 2 |
 | In progress | 0 |
-| Remaining | 64 |
+| Remaining | 63 |
 | Current milestone | **M0 — Foundation** |
-| Next task | **0.2 — Configuration & profiles** |
-| Last commit | `66ba2f3` chore: scaffold FlowBench repository and tooling |
+| Next task | **0.3 Docker Compose topology** |
+| Last commit | task 0.2 — configuration, profiles, and researched cost evidence |
 
 Milestones:
 
@@ -102,6 +102,10 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D37 | Mockoon call logging | Enable `--log-transactions`; controller ingests `/mockoon-admin/logs` into `sim.simulator_request_log`. No custom tap/proxy. Per-call duration is not in Mockoon logs, so configured latency + end-to-end latency are used and labeled. | Simplification without losing call/status/attempt accounting. |
 | D38 | Fault ownership | Enrichment faults → Mockoon responses/latency; CRM faults → CRM service admin hooks; duplicate delivery + interruption → controller. | Clear boundary and reproducible scenario setup. |
 | D39 | Correlation contract | Both implementations send `X-FlowBench-Run-Id`, `Event-Id`, `Implementation`, `Attempt` on every external call. | Lets Mockoon logs be attributed without trusting implementation cost claims. |
+| D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
+| D41 | Cost provenance | Every Layer A price requires `kind` (published / calculated / estimated / not_applicable), source, currency, and units; unknown fees are `not_applicable`, not invented. | Prevents "0.001 because it looks plausible". |
+| D42 | Failure economics | Layer B models retry amplification (geometric series) and rate-limit queueing from published limits; retry cost stays a subset of API cost. | Failures and throttling change cost and latency; both must be visible. |
+| D43 | CRM per-call cost | `crm_per_call = 0` with `kind: not_applicable`; seat cost is modelled in Layer B. | No published per-call CRM fee was found; a proxy number would be fabricated. |
 
 ### Open questions (non-blocking — defaults above apply)
 
@@ -308,9 +312,20 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Git init, `PRD.md` rename, package tree, `pyproject.toml` (uv), Makefile, `.gitignore`, `.env.example`, hooks, README, smoke test.
   - Evidence: `ruff format --check`, `ruff check`, `mypy` strict, `pytest` green.
 
-- [ ] **0.2 Configuration & profiles**
-  - Scope: `configs/small.yaml`, `medium.yaml`, `large.yaml` (events, concurrency, `duplicate_delivery_pct`, `repeat_lead_pct`, invalid %, latency, failure, repetitions), `configs/cost-model.yaml`, `configs/faults/*.yaml`; pydantic-settings loader; env overrides; explicit retry/timeout defaults.
-  - Acceptance: profiles validate; invalid config → actionable error; CLI overrides win; contract version present.
+- [x] **0.2 Configuration, profiles & real-world evidence** — ✅ DONE
+  - Scope: `flowbench/config/` (Pydantic v2 models, strict loader, env overrides,
+    `python -m flowbench.config` CLI); `configs/{small,medium,large}.yaml`;
+    `configs/cost-model.yaml` with per-value provenance; `configs/faults/*.yaml`
+    (9 scenarios); `configs/real-world.yaml` (Layer B); `flowbench/research/`;
+    `docs/research/real-world-pricing-and-limits.md`.
+  - Evidence: 50 unit tests green; Ruff clean; mypy strict clean; `validate`
+    reports 3 profiles / 9 faults / 25 researched prices / 13 rate-limit
+    profiles / 3 economics scenarios. Every Layer A price has provenance and
+    every cited URL appears in the research document (enforced by tests).
+  - Research gate: prices and limits fetched from vendor pages on 2026-12-03
+    (two pages required a headless render); unknowns recorded as `null` /
+    `not_applicable`, never guessed. Layer A (measured) and Layer B (modelled)
+    are separate files and separate CLIs.
   - Test phase: UNIT.
   - Depends: 0.1.
 
@@ -742,3 +757,4 @@ make test                                            # unit + integration
 | 2026-12-03 | Task 0.1 completed (`66ba2f3`); plan review added (`docs/plan-review.md`) with 8 blocking + 9 high findings; decisions D21–D34 added; task count 65. |
 | 2026-12-03 | **Mockoon adopted** for enrichment simulation (pinned 9.11.0); CRM remains custom FastAPI + PostgreSQL; decisions D35–D39; tasks 3.1–3.6, 0.3, 7.1 revised. |
 | 2026-12-03 | Added `mockoon/README.md` boundary + determinism rules; updated `.env.example` service URLs and README layout. |
+| 2026-12-03 | Task 0.2 completed: typed config (3 profiles, 9 fault scenarios), strict provenance for every cost value, Layer B research file, economics CLI. Research doc covers 5 enrichment providers, 3 CRMs, 6 infrastructure providers, 4 rate-limit families, with 10 explicit unknowns. |

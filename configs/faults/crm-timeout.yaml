@@ -1,0 +1,11 @@
+# CRM delays past the client timeout. The write may still land server-side, so
+# the retry must be idempotent by business key.
+version: 1
+name: crm-timeout
+target: crm
+mockoon_env: none
+expected_behavior: "Idempotent retry converges to exactly one correct CRM row."
+verified_outcome: true
+parameters:
+  delay_ms: 5000
+  failure_status: 504

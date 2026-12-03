@@ -1,0 +1,163 @@
+# FlowBench cost model — Layer A (controlled benchmark).
+#
+# Every price is an explicit, cited assumption. Raw usage is stored separately
+# from these prices, so a run can be re-priced without being re-executed.
+#
+# Research: docs/research/real-world-pricing-and-limits.md (accessed 2026-12-03).
+# Layer B vendor pricing lives in configs/real-world.yaml and is never mixed in.
+version: 1
+currency: USD
+pricing_version: "2026-12-03"
+assumptions_version: "2026-12-03"
+
+api:
+  # Apollo Basic, $49/seat/mo billed annually = $588/yr for 30,000 credits.
+  # 588 / 30,000 = $0.0196 per credit. Assumes one credit per enrichment call;
+  # Apollo charges 1–9 credits depending on returned data (see research §1).
+  enrichment_per_call: 0.0196
+  # No published per-call fee for CRM record writes was found. A per-call
+  # proxy would be invented. Seat cost is modelled in Layer B, not here.
+  crm_per_call: 0.0
+  # Notification stub is disabled by default in the MVP.
+  notification_per_call: 0.0
+  # No LLM calls are made in the MVP workflow.
+  llm_per_1k_tokens: 0.0
+
+infrastructure:
+  # DigitalOcean Basic 4 GiB / 2 vCPU: $24/mo, published hourly rate $0.03571.
+  implementation_container_hour: 0.03571
+  # DigitalOcean Managed PostgreSQL 1 GiB / 1 vCPU: $15.15/mo, $0.02254/hr.
+  postgres_hour: 0.02254
+  # DigitalOcean Basic 512 MiB: $4/mo, $0.00595/hr.
+  mockoon_container_hour: 0.00595
+  crm_container_hour: 0.00595
+  # Each run is charged for the full environment it used, for its measured
+  # wall-clock window. Shared services are not split between implementations.
+  allocation: full_environment_per_run
+  include_shared_services: true
+  # Failed-execution cost is reported as a subset of API cost. Infrastructure
+  # is charged once at run level and is not attributed to failed executions.
+  failed_execution_infra_attribution: excluded
+
+human:
+  # Internal planning assumptions, not vendor prices. Logged manually when used.
+  intervention_hour: 60.0
+  maintenance_hour: 75.0
+
+sources:
+  apollo-pricing:
+    title: "Apollo.io pricing — Basic plan"
+    publisher: "Apollo.io"
+    url: "https://www.apollo.io/pricing"
+    accessed_on: 2026-12-03
+  apollo-api-pricing:
+    title: "Apollo API pricing and credits"
+    publisher: "Apollo.io"
+    url: "https://docs.apollo.io/docs/api-pricing"
+    accessed_on: 2026-12-03
+  do-droplets:
+    title: "DigitalOcean Droplet pricing"
+    publisher: "DigitalOcean"
+    url: "https://www.digitalocean.com/pricing/droplets"
+    accessed_on: 2026-12-03
+  do-managed-databases:
+    title: "DigitalOcean Managed Databases pricing"
+    publisher: "DigitalOcean"
+    url: "https://www.digitalocean.com/pricing/managed-databases"
+    accessed_on: 2026-12-03
+  internal-assumption:
+    title: "Internal planning assumption (no external source)"
+    publisher: "FlowBench"
+    accessed_on: 2026-12-03
+
+provenance:
+  api.enrichment_per_call:
+    kind: calculated
+    source_id: apollo-pricing
+    provider: "Apollo.io"
+    tier: "Basic (annual prepay)"
+    currency: USD
+    units: "USD per enrichment call (1 credit)"
+    notes: >-
+      $49/seat/mo billed annually = $588/yr for 30,000 credits; 588/30000.
+      Credit consumption is 1–9 per person (apollo-api-pricing), so this is a
+      one-credit lower bound, not a guaranteed per-call price.
+  api.crm_per_call:
+    kind: not_applicable
+    source_id: null
+    provider: "HubSpot / Salesforce"
+    tier: null
+    currency: USD
+    units: "USD per CRM call"
+    notes: >-
+      No published per-call fee for CRM record writes was found. HubSpot and
+      Salesforce price seats; HubSpot additionally sells credits for listed
+      features. The HubSpot credit rate sheet was not retrieved, so a per-write
+      charge cannot be fully ruled out. Charging a per-call fee here would be
+      invented; seat cost is modelled in Layer B.
+  api.notification_per_call:
+    kind: not_applicable
+    source_id: null
+    provider: "FlowBench"
+    tier: null
+    currency: USD
+    units: "USD per notification"
+    notes: "Notification stub is disabled by default in the MVP."
+  api.llm_per_1k_tokens:
+    kind: not_applicable
+    source_id: null
+    provider: "FlowBench"
+    tier: null
+    currency: USD
+    units: "USD per 1k tokens"
+    notes: "LLM calls are excluded from the MVP workflow."
+  infrastructure.implementation_container_hour:
+    kind: published
+    source_id: do-droplets
+    provider: "DigitalOcean"
+    tier: "Basic 4 GiB / 2 vCPU"
+    currency: USD
+    units: "USD per container-hour"
+    notes: >-
+      Published hourly rate $0.03571; monthly cap $24. DigitalOcean derives the
+      hourly rate from a 672-hour month (24/672).
+  infrastructure.postgres_hour:
+    kind: published
+    source_id: do-managed-databases
+    provider: "DigitalOcean"
+    tier: "Managed PostgreSQL 1 GiB / 1 vCPU"
+    currency: USD
+    units: "USD per instance-hour"
+    notes: "Published hourly rate $0.02254; monthly $15.15 (15.15/672)."
+  infrastructure.mockoon_container_hour:
+    kind: published
+    source_id: do-droplets
+    provider: "DigitalOcean"
+    tier: "Basic 512 MiB / 1 vCPU"
+    currency: USD
+    units: "USD per container-hour"
+    notes: "Published hourly rate $0.00595; monthly cap $4."
+  infrastructure.crm_container_hour:
+    kind: published
+    source_id: do-droplets
+    provider: "DigitalOcean"
+    tier: "Basic 512 MiB / 1 vCPU"
+    currency: USD
+    units: "USD per container-hour"
+    notes: "Published hourly rate $0.00595; monthly cap $4."
+  human.intervention_hour:
+    kind: estimated
+    source_id: internal-assumption
+    provider: "FlowBench"
+    tier: null
+    currency: USD
+    units: "USD per human-hour"
+    notes: "Planning assumption. Actual minutes are manually logged or reported as not measured."
+  human.maintenance_hour:
+    kind: estimated
+    source_id: internal-assumption
+    provider: "FlowBench"
+    tier: null
+    currency: USD
+    units: "USD per human-hour"
+    notes: "Planning assumption. Actual hours are manually logged or reported as not measured."

@@ -1,0 +1,11 @@
+# The implementation container is restarted mid-run; non-terminal events are
+# redelivered up to the configured budget.
+version: 1
+name: worker-interruption
+target: implementation
+mockoon_env: none
+expected_behavior: "Durable state or receipts allow recovery, or the event escalates."
+verified_outcome: true
+parameters:
+  restart_after_events: 10
+  redelivery_budget: 3

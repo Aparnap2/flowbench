@@ -1,0 +1,11 @@
+# Transient enrichment failure: the first attempts fail, later attempts succeed.
+# Both implementations must recover within their retry budget.
+version: 1
+name: temp-enrichment-outage
+target: enrichment
+mockoon_env: temp-outage
+expected_behavior: "Retries recover; event ends enriched and is verified."
+verified_outcome: true
+parameters:
+  fail_attempts: 2
+  failure_status: 500
