@@ -1,0 +1,83 @@
+# FlowBench infrastructure.
+#
+# Scope note: this file currently defines ONLY the fresh, benchmark-owned
+# PostgreSQL and Redis. The n8n main/worker pair is added in task 0.3 once the
+# queue-mode topology is recreated with EXECUTIONS_MODE=queue and DB_TYPE=postgresdb.
+# Until then n8n runs as a separate, hand-started container.
+#
+# Host ports are offset from the system defaults because 5432 and 6379 are
+# already occupied on this machine by unrelated projects.
+name: flowbench
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: flowbench-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-flowbench}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flowbench_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-flowbench}
+      N8N_DB_NAME: ${N8N_DB_NAME:-n8n}
+      N8N_DB_USER: ${N8N_DB_USER:-n8n}
+      N8N_DB_PASSWORD: ${N8N_DB_PASSWORD:-n8n_dev_only}
+      # Fail fast instead of silently starting with a different locale.
+      LANG: C.UTF-8
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      # Loopback only: this database must never be reachable off-host.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    mem_limit: 1g
+    cpus: 1.0
+    restart: unless-stopped
+    networks:
+      - flowbench
+
+  redis:
+    image: redis:7-alpine
+    container_name: flowbench-redis
+    # AOF with everysec is the durability setting the interruption fault is
+    # measured against: a hard Redis kill can lose up to ~1s of queued jobs.
+    # This is recorded, not assumed away. RDB snapshots are disabled so there
+    # is exactly one persistence mechanism to reason about.
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --save
+      - ""
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+    cpus: 0.5
+    restart: unless-stopped
+    networks:
+      - flowbench
+
+networks:
+  flowbench:
+    name: flowbench
+
+volumes:
+  postgres-data:
+    name: flowbench-postgres-data
+  redis-data:
+    name: flowbench-redis-data

@@ -67,7 +67,15 @@ Any n8n used for measurement must be declared in `docker-compose.yml` with:
   identical across implementations and not measured as "workflow cost",
 - `EXECUTIONS_TIMEOUT` set from the profile's timeout budget instead of `-1`.
 
-The open decision — SQLite + regular mode (as shipped) versus Postgres +
-regular mode versus Postgres + queue mode — is recorded in
-`IMPLEMENTATION_PLAN.md` when task 0.3 starts. It is a fairness decision, not a
-default.
+## Decision (2026-12-03)
+
+Implementation A is **n8n queue mode**: one main, one worker, Redis, and
+PostgreSQL. The configuration and the exact pinned defaults are in
+`docs/operations/n8n-queue-mode.md`.
+
+This instance therefore has to be **recreated**, not reconfigured: `EXECUTIONS_MODE`
+and the database settings are start-up environment variables, and queue mode
+over SQLite is unsupported. The SQLite state here is throwaway, so nothing is
+lost. The published methodology must state plainly that the benchmark measures
+a *properly configured queue deployment*, not an out-of-the-box single-node
+install.
