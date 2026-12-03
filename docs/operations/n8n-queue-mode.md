@@ -70,17 +70,62 @@ The sequence that breaks naive assumptions:
 1. Worker picks up execution `E`.
 2. Workflow creates the CRM record and the CRM commits.
 3. Worker dies before acknowledging the job to Redis.
-4. The lease expires; the job is treated as stalled and re-run.
-5. The retried workflow attempts the CRM write again.
+4. The lease expires. **n8n does not re-run the job** (see below): the execution
+   is marked `crashed` and the Bull job is failed and removed.
+5. The event is lost unless something outside n8n redelivers it.
 
-Only the CRM's idempotency key and audit log can collapse steps 2 and 5 into one
-business outcome. Therefore:
+Only the CRM's idempotency key and audit log can collapse a *replayed* write
+into one business outcome. Therefore:
 
 - The CRM service owns deduplication by business key, not the workflow engine.
 - The verifier reads authoritative CRM state plus the audit log; it never
   trusts an execution status from n8n or the Python implementation.
-- "Stalled job reprocessed" is recorded as a recovery event, not as a second
-  outcome.
+- A `crashed` execution is not a verified outcome and not a retry.
+
+## Verified recovery behaviour (2026-12-03)
+
+Probe: webhook workflow → Code node sleeping 20 s; worker hard-killed
+(`SIGKILL`, exit 137) 3 s into the execution; worker restarted.
+
+| Time (UTC) | Observation |
+|---|---|
+| 12:40:57 | worker killed; execution 4 `running`, `finished=false` |
+| 12:41:07 | worker restarted; log `Marked executions as crashed`, `[Recovery] Logs available, amended execution` |
+| 12:41:07 | main log `Execution 4 ended without a completion event, resolving the wait from the DB` |
+| 12:41:51 | Redis `bull:jobs:active = 1` (dead worker's lock, 60 s TTL) |
+| 12:42:02 | `active = 0`; `wait = 0` |
+| 12:44:45 | execution 4 still `crashed`; total execution rows still 4 — **no retry was created** |
+
+Redis after the lease expired: job key gone, `failed=0`, `completed=0`,
+`wait=0`, `active=0`.
+
+### Mechanism (read from the pinned image)
+
+`/usr/local/lib/node_modules/n8n/dist/scaling/scaling.service.js`:
+
+```js
+const settings = { ...this.globalConfig.queue.bull.settings, maxStalledCount: 0 };
+```
+
+`maxStalledCount: 0` is hardcoded **after** the config spread, so it cannot be
+overridden by `queue.bull.settings`. Bull fails a job on its first stall;
+`workflow-runner.js` converts the error to `MaxStalledCountError`, emits
+`job-stalled`, and `processError` marks the execution `crashed`.
+
+### Consequence for the benchmark
+
+- Queue mode gives durable **intake** and **dispatch**, not durable
+  **completion**. A worker crash loses the in-flight execution.
+- Do **not** describe n8n as recovering from worker interruption by retrying.
+  Under the `worker-interruption` fault its expected terminal state is
+  `crashed`, unless a compensating mechanism is added and documented as
+  workflow-level logic.
+- If such a compensator is added, it must be attributed to the implementation,
+  not to n8n, and the Python implementation's receipt-based redelivery must be
+  described as the equivalent guarantee it is.
+- This asymmetry is a benchmark finding, not a defect to hide. It is exactly
+  the kind of difference the cost-per-verified-outcome metric exists to expose.
+
 
 ## Recreating the running instance
 

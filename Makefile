@@ -3,7 +3,7 @@ SHELL := /bin/bash
 
 COMPOSE := docker compose
 
-.PHONY: help install hooks format lint typecheck test test-unit test-integration e2e up down logs bench migrate clean
+.PHONY: help install hooks format lint typecheck test test-unit test-integration e2e up down logs bench migrate clean env
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -39,8 +39,13 @@ e2e: ## Run end-to-end benchmark tests
 test: ## Run all non-e2e tests
 	uv run pytest -m "not e2e"
 
-up: ## Start the local stack
-	@test -f docker-compose.yml || { echo "docker-compose.yml is added in task 0.3"; exit 1; }
+env: ## Create .env with a generated n8n encryption key (never overwrites)
+	@test -f .env || { cp .env.example .env; key=$$(openssl rand -hex 32); \
+		sed -i "s|^N8N_ENCRYPTION_KEY=.*|N8N_ENCRYPTION_KEY=$$key|" .env; \
+		echo "Created .env with a generated N8N_ENCRYPTION_KEY"; }
+
+up: env ## Start the local stack
+	@test -f docker-compose.yml || { echo "docker-compose.yml is missing"; exit 1; }
 	$(COMPOSE) up -d
 
 down: ## Stop the local stack

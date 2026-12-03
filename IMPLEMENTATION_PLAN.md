@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 65 |
-| Completed | 2 |
-| In progress | 1 |
+| Completed | 3 |
+| In progress | 0 |
 | Remaining | 62 |
 | Current milestone | **M0 — Foundation** |
-| Next task | **0.3 Docker Compose topology** (infra done; n8n main/worker pending) |
-| Last commit | task 0.2 — configuration, profiles, and researched cost evidence |
+| Next task | **0.4 Database schema, roles & migrations** |
+| Last commit | task 0.3 — queue-mode Compose topology, proven |
 
 Milestones:
 
@@ -105,10 +105,12 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D44 | Implementation A topology | n8n **queue mode**: 1 main, 1 worker, Redis, PostgreSQL. No multi-main (Enterprise-only), no autoscaling, no extra workers. | Reliability and fault recovery are core benchmark dimensions; regular mode has no queue-based recovery to measure. |
 | D45 | Queue-mode pinning | Lock 60 000 ms, renewal 10 000 ms, stalled check 30 000 ms kept at documented defaults; `N8N_EXECUTIONS_QUEUE_RECOVERY_INTERVAL` lowered **180 min → 1 min**. | The default recovery interval exceeds any run, so a crashed execution would never be observed as recovered. The deviation is recorded. |
 | D46 | Redis durability | AOF `everysec`, RDB disabled. A hard kill may lose ≤1 s of queued jobs. | One persistence mechanism, one documented loss window, measured by the Redis-interruption fault. |
-| D47 | No exactly-once claim | Queue mode re-runs stalled jobs; the CRM's idempotency key + audit log are the only source of truth for side effects. | A worker can commit a CRM write then die before acknowledging the job. |
+| D47 | No exactly-once claim, no auto-retry | Queue mode marks a crashed execution `crashed` and does not re-run it (`maxStalledCount: 0` is hardcoded in `scaling.service.js`). CRM idempotency + audit log remain the only source of truth for side effects. | A worker can commit a CRM write then die before acknowledging the job; a replayed write must still collapse to one outcome. |
 | D48 | Expanded fault matrix | Add **worker interruption**, **main interruption**, **crash-after-CRM-write**, and **Redis interruption** as separate faults; keep duplicate delivery distinct. | Each fails a different component of the async architecture; collapsing them hides the interesting result. |
 | D49 | Infrastructure cost parity | n8n's cost includes Redis + main + worker; Python's includes its broker + worker. Shared Postgres is allocated by a single documented rule. | Hiding Redis or charging shared DB inconsistently would bias the comparison. |
 | D50 | Async parity for B | The Python implementation must separate event intake from processing with durable receipts. | Compare equivalent business guarantees, not identical internal architecture. |
+| D51 | Worker-crash expectation | Under `worker-interruption`, n8n's expected terminal state is `crashed` — no verified outcome — unless an implementation-level compensator is added. The Python receipt-based redelivery is the equivalent guarantee and must be described as such. | Verified by a kill probe; hiding the asymmetry would overstate n8n's reliability. |
+| D52 | Queue findings are published | The methodology states that implementation A is a properly configured queue deployment and that queue mode does not retry crashed executions. | Prevents a reader from inferring guarantees the measurement never tested. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
 | D41 | Cost provenance | Every Layer A price requires `kind` (published / calculated / estimated / not_applicable), source, currency, and units; unknown fees are `not_applicable`, not invented. | Prevents "0.001 because it looks plausible". |
 | D42 | Failure economics | Layer B models retry amplification (geometric series) and rate-limit queueing from published limits; retry cost stays a subset of API cost. | Failures and throttling change cost and latency; both must be visible. |
@@ -338,22 +340,23 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: UNIT.
   - Depends: 0.1.
 
-- [ ] **0.3 Docker Compose topology** — 🔄 IN PROGRESS
-  - Scope: Postgres (host 5433), Redis (host 6380), `mockoon` (pinned 9.11.0,
-    scenario env via `MOCKOON_ENV`), `crm-sim` (:8000), Python impl (:8001),
-    n8n main (:5678) + n8n worker (no published port), simulator log ingestion;
+- [x] **0.3 Docker Compose topology** — ✅ DONE
+  - Scope: Postgres (5433), Redis (6380), Mockoon (9.11.0), CRM sim (:8000),
+    Python impl (:8001), n8n main (:5678) + worker, simulator log ingestion;
     shared network; resource limits; healthchecks; volumes.
-  - Done: fresh `postgres:17-alpine` (17.12) and `redis:7-alpine` (7.4.8) as
-    benchmark-owned services; loopback-only ports; 1 GiB/1 CPU and 256 MiB/0.5
-    CPU caps; named volumes; healthchecks; `n8n` role + database created by a
-    read-only init script; Redis AOF `everysec` with RDB disabled.
-    `tests/test_compose_infra.py` pins these invariants.
-  - Remaining: add n8n main + worker services in queue mode (config frozen in
-    `docs/operations/n8n-queue-mode.md`), recreate the hand-started n8n
-    container against the `n8n` database, then `make up` → all healthy.
-  - Acceptance: `make up` → all healthy; `docker compose config` valid; Postgres
-    on 5433; Redis on 6380; n8n main healthy and worker readiness passing;
-    limits visible in `docker inspect`.
+  - Delivered: benchmark-owned `postgres:17-alpine` (17.12) and `redis:7-alpine`
+    (7.4.8); n8n 3.4.3 main + worker in queue mode against the dedicated `n8n`
+    database; loopback-only ports; 1 GiB/1 CPU for n8n main and worker,
+    1 GiB/1 CPU Postgres, 256 MiB/0.5 CPU Redis; named volumes; healthchecks;
+    `make up` creates `.env` with a generated `N8N_ENCRYPTION_KEY` and starts
+    the stack without recreating healthy services.
+  - Evidence (`docs/operations/queue-mode-verification.md`): Postgres shows two
+    n8n clients and no SQLite file; `EXECUTIONS_MODE=queue`; a webhook execution
+    stays `new` in `bull:jobs:wait` while the worker is stopped and completes
+    when it returns; history and published workflow survive a main restart.
+  - Recovery finding: a hard-killed worker leaves the execution `crashed` and
+    the job is never retried (`maxStalledCount: 0`, hardcoded in
+    `scaling.service.js`). Recorded as D47/D51, not smoothed over.
   - Test phase: INTEGRATION.
   - Depends: 0.2.
 
@@ -781,3 +784,4 @@ make test                                            # unit + integration
 | 2026-12-03 | Added `mockoon/README.md` boundary + determinism rules; updated `.env.example` service URLs and README layout. |
 | 2026-12-03 | Task 0.2 completed: typed config (3 profiles, 9 fault scenarios), strict provenance for every cost value, Layer B research file, economics CLI. Research doc covers 5 enrichment providers, 3 CRMs, 6 infrastructure providers, 4 rate-limit families, with 10 explicit unknowns. |
 | 2026-12-03 | Adopted n8n **queue mode** for implementation A (D44–D50). Added benchmark-owned `postgres:17-alpine` + `redis:7-alpine` (loopback 5433/6380, capped, named volumes, healthchecks) and pinned the queue contract in `docs/operations/n8n-queue-mode.md`. Verified n8n defaults: lock 60 s, renew 10 s, stalled 30 s, recovery **180 min**; recovery lowered to 1 min. Running hand-started n8n must be recreated — it is SQLite + regular mode and cannot switch in place. |
+| 2026-12-03 | Task 0.3 completed: n8n 3.4.3 main + worker in queue mode against dedicated Postgres DB, Redis Bull queue, pinned lock/renew/stalled/recovery timings. Proved queue routing by stopping the worker (execution stayed `new` in `bull:jobs:wait`) and by surviving a main restart. Kill probe disproved the assumption that stalled jobs are reprocessed: `maxStalledCount: 0` is hardcoded, so a crashed execution is never retried. |
