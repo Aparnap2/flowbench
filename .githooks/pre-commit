@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# Linter-or-fail: block commits that fail formatting or linting.
+set -eu
+
+uv run ruff format --check .
+uv run ruff check .

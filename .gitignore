@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+
+# Tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Local runtime data
+data/
+n8n_data/
+pgdata/
+*.log
+*.pid
+
+# Generated benchmark artifacts (keep committed samples only)
+reports/runs/
+reports/tmp/
+reports/*.json
+reports/*.md
+!reports/samples/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
