@@ -67,7 +67,8 @@ available in later phases. See the task board in
 docs/                 architecture, methodology, metrics, cost model, guides
 configs/              workload profiles (small/medium/large) and cost assumptions
 benchmark/            controller, workload generator, verifier, ledger, metrics, reports
-simulator/            simulated enrichment and CRM APIs
+mockoon/              enrichment environments (per fault scenario) + domain catalogue
+simulator/            thin stateful CRM API + call logging
 implementations/      python/ and n8n/ implementations
 flowbench/            shared contract and package metadata
 db/migrations/        PostgreSQL schema migrations

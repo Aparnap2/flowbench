@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-03 by coding agent_
 _Source of truth: this file (no external task tracker configured)_
-_Input spec: [`prd,md`](./prd,md) + Coding Agent Master Prompt_
+_Input spec: [`PRD.md`](./PRD.md) + Coding Agent Master Prompt + plan review in [`docs/plan-review.md`](./docs/plan-review.md)_
 
 ## Goal
 
@@ -18,67 +18,104 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 
 | Metric | Value |
 |---|---|
-| Total tasks | 63 |
+| Total tasks | 65 |
 | Completed | 1 |
 | In progress | 0 |
-| Remaining | 62 |
+| Remaining | 64 |
 | Current milestone | **M0 — Foundation** |
 | Next task | **0.2 — Configuration & profiles** |
-
-> **Plan review in progress:** see [`docs/plan-review.md`](./docs/plan-review.md). The task board below is being revised for the blocking findings (run isolation, DB privilege separation, scenario-aware expectations, self-verification, interruption receipts).
+| Last commit | `66ba2f3` chore: scaffold FlowBench repository and tooling |
 
 Milestones:
 
 | ID | Milestone | Tasks |
 |---|---|---|
-| M0 | Foundation (scaffold, config, compose, DB) | 0.1 – 0.5 |
-| M1 | Contract, workload, simulator, verifier | 1.1 – 4.3 |
+| M0 | Foundation (scaffold, config, compose, DB, CI) | 0.1 – 0.7 |
+| M1 | Contract, workload, simulator, verifier | 1.1 – 4.4 |
 | M2 | Python implementation | 5.1 – 5.7 |
-| M3 | n8n implementation | 6.1 – 6.6 |
-| M4 | Controller, cost ledger, metrics, reports | 7.1 – 9.4 |
-| M5 | End-to-end validation & evidence | 10.1 – 10.6 |
-| M6 | Documentation & final summary | 11.1 – 11.8 |
+| M3 | n8n implementation | 6.1 – 6.7 |
+| M4 | Controller, cost ledger, metrics, reports | 7.1 – 9.3 |
+| M5 | End-to-end validation & evidence | 10.1 – 10.8 |
+| M6 | Documentation & final summary | 11.1 – 11.5 |
 
 **MVP release gate:** M0–M5 complete with recorded evidence. M6 documentation can run in parallel but must be finished before publication.
 
 ---
 
-## Decisions & Assumptions (resolved)
+## Plan review corrections (applied)
 
-These resolve ambiguities in the PRD. Defaults are chosen for defensibility and are documented in `docs/limitations.md`.
+The first draft of this plan had 8 blocking defects. They are now encoded in the tasks below. Full analysis: [`docs/plan-review.md`](./docs/plan-review.md).
+
+| ID | Defect | Correction in this plan |
+|---|---|---|
+| B1 | Shared CRM state across runs | Per-run reset + `run_id` scoping; comparison refuses mismatched dataset/contract (D21) |
+| B2 | Implementations could write CRM state directly | Three schemas + roles; implementations get `app` only (D22) |
+| B3 | Frozen expected outcome cannot model faults | Scenario-aware expectations derived from observed enrichment (D23) |
+| B4 | No implementation-side read-back verification | `GET /crm/{key}` + compare before `verified` (D24) |
+| B5 | Interruption test had no ack protocol | Synchronous `ingest_receipts` before 202; redeliver non-terminal (D25) |
+| B6 | Cost categories double-counted | Explicit ledger algebra; retry/failure are subsets (D26) |
+| B7 | Duplicate delivery vs repeat lead conflated | Separate modes + deterministic last-write-wins (D27) |
+| B8 | Intake parity (sync vs async) | Both persist receipt and return 202, then process async (D33) |
+
+---
+
+## Decisions & Assumptions (resolved)
 
 | # | Ambiguity | Decision | Why |
 |---|---|---|---|
-| D1 | PRD allows Python **or Go**; master prompt says Python | **Python 3.12 + FastAPI** | Master prompt is more specific; one runtime for simulators + implementation. |
-| D2 | PRD §12 describes a dashboard; master prompt says no frontend until engine works | **No dashboard in MVP.** JSON + Markdown reports are the interface. Dashboard is post-MVP. | Credits the benchmark before the UI; PRD §14 "Included" omits dashboard. |
+| D1 | PRD allows Python **or Go**; master prompt says Python | **Python 3.12 + FastAPI** | Master prompt is more specific; one runtime for controller + CRM simulator. |
+| D2 | PRD §12 describes a dashboard; master prompt says no frontend until engine works | **No dashboard in MVP.** JSON + Markdown reports are the interface. | Credits the benchmark before the UI; PRD §14 "Included" omits dashboard. |
 | D3 | n8n license / execution cost | **Self-hosted n8n = $0 license** (Sustainable Use License, internal use). Only infrastructure is charged. | Do not fabricate SaaS plan pricing. |
 | D4 | How to price self-hosted infrastructure | Explicit **per-container $/hour** in `configs/cost-model.yaml`, allocated by measured wall-clock. | Deterministic, auditable, clearly labeled as an assumption. |
 | D5 | Human intervention & maintenance are not machine-measurable | Store **manual log entries** (`maintenance_records`) via a documented procedure; report `null` + "not measured" when absent. Never invent values. | PRD §8.4 and master prompt §6. |
-| D6 | "Worker/process interruption" is platform-specific | Canonical test = **restart the implementation container mid-run + controller re-delivers unacknowledged events**. Python must recover from durable Postgres state; n8n uses its execution persistence + redelivery. Difference documented. | Deterministic and fair across platforms. |
+| D6 | "Worker/process interruption" is platform-specific | Canonical test = **restart the implementation container mid-run + controller re-delivers non-terminal events** using receipts. Python recovers from durable Postgres state; n8n uses execution persistence + redelivery. | Deterministic and fair; at-least-once semantics documented. |
 | D7 | "Timeout" simulation | Simulator **delays past the client timeout** and still records the call. | Makes timeout observable and cost-accountable. |
-| D8 | Duplicate definition | Two kinds: (a) **duplicate delivery** = same `event_id` sent twice; (b) **duplicate business lead** = different `event_id`, same normalized email. | Idempotency must cover both. |
+| D8 | Duplicate definition | Two kinds: **duplicate delivery** (same `event_id`) and **repeat lead** (new `event_id`, same normalized email). | Idempotency must cover both. |
 | D9 | Business key | Normalized email (trim + lowercase). One CRM record per business key. | Natural CRM dedupe key. |
-| D10 | CRM duplicate detection vs DB uniqueness | CRM enforces `UNIQUE(business_key)` (realistic), **and** every create/update attempt is written to `crm_audit_log`. Verifier inspects both row counts and audit side effects. | Prevents duplicate rows but still exposes duplicate-create behavior. |
+| D10 | CRM duplicate detection vs DB uniqueness | CRM enforces `UNIQUE(run_id, business_key)` **and** every create/update attempt is written to `sim.crm_audit_log`. Verifier inspects both. | Prevents duplicate rows but still exposes duplicate-create behavior. |
 | D11 | LLM usage | **Excluded from the MVP workflow.** Ledger has an LLM category that stays zero. | Master prompt §16.11. |
-| D12 | Invalid inputs | Correctly rejected invalid inputs are reported separately (`invalid_handled_rate`) and are **not** counted as verified outcomes. | PRD outcome definition requires validation to pass. |
-| D13 | Verification responsibility | Each implementation may self-verify, but the **authoritative verdict comes only from the external verifier** reading CRM state. | PRD FR-04. |
-| D14 | P99 latency | Report P95 when `n ≥ 100`; report P99 only when `n ≥ 1000`, otherwise `insufficient_sample`. | Avoid noisy statistics. |
-| D15 | Equivalent infrastructure | Both implementation containers get identical CPU/memory limits in Compose; n8n's extra Node overhead is documented, not hidden. | Fairness with transparency. |
-| D16 | Notification service | Included as an **optional stub** (disabled by default); when enabled it is a counted side effect. | PRD FR-02 optional service. |
-| D17 | Host port 5432 | Postgres published on **5433** (5432 already used on this machine). Internal compose networking still uses 5432. | Environment check. |
-| D18 | PRD filename typo | Rename `prd,md` → `PRD.md` in task 0.1; content preserved. | Repo hygiene. |
-| D19 | Reporting scope | Comparison reports **never declare a winner from one metric**; they state trade-offs and conditions. | PRD §12, master prompt §12. |
-| D20 | Git | Initialize a git repo in 0.1; every task ends in an atomic conventional commit once gates pass. | Reports need commit hashes; AGENTS.md §6. |
+| D12 | Invalid inputs | Correctly rejected invalid inputs are reported separately and are **not** counted as verified outcomes. | PRD outcome definition requires validation to pass. |
+| D13 | Verification responsibility | Each implementation performs a read-back self-check, but the **authoritative verdict comes only from the external verifier** reading CRM state. | PRD FR-04. |
+| D14 | P99 latency | Report P95 when `n ≥ 100`; P99 only when `n ≥ 1000`; otherwise `insufficient_sample`. | Avoid noisy statistics. |
+| D15 | Equivalent infrastructure | Both implementation containers get identical CPU/memory limits in Compose; n8n's Node overhead is documented, not hidden. | Fairness with transparency. |
+| D16 | Notification service | Optional stub, **disabled by default**; when enabled it writes a counted audit side effect. | PRD FR-02. |
+| D17 | Host port 5432 | Postgres published on **5433** (5432 already used on this machine); internal Compose networking still uses 5432. | Environment check. |
+| D18 | PRD filename typo | `prd,md` renamed to `PRD.md`; content preserved. | Repo hygiene (done). |
+| D19 | Reporting scope | Comparison reports **never declare a winner from one metric**. | PRD §12, master prompt §12. |
+| D20 | Git | Git repo initialized; atomic conventional commits once local gates pass. | Reports need commit hashes; AGENTS.md §6. |
+| D21 | Run isolation | Each run resets `sim` + `app` state and uses a unique `run_id`; dataset (event IDs) is reused across implementations. Verifier and comparison are scoped by run/contract/dataset. | Prevents the second implementation from measuring update paths. |
+| D22 | DB privilege separation | Schemas `bench`, `sim`, `app` with separate roles. Implementations can only access `app`. Verifier is read-only on `bench` + `sim`. | Implementations must not bypass the CRM API. |
+| D23 | Fault expectations | `base_expected_outcome` + scenario policy + observed enrichment responses determine the expected terminal state. | One frozen success row is wrong under faults. |
+| D24 | Self-verification | Both implementations read the CRM back and compare before marking `verified`; mismatch → retry once → `escalated`. | PRD workflow step 7. |
+| D25 | Interruption receipts | `app.ingest_receipts` written before 202; controller redelivers receipts without a terminal state. | Makes recovery measurable. |
+| D26 | Cost algebra | `total = api + infra + human + maintenance`; retry/failed are **subsets**, never added. | Avoid inflating the headline metric. |
+| D27 | Repeat-lead convergence | CRM enforces last-write-wins by `received_at`, tie-break by `event_id`; stale writes return `409`. | Deterministic outcome under concurrency. |
+| D28 | Contract version | `contract_version` stored on every run; reports refuse mismatched contract or dataset hash. | Reproducibility. |
+| D29 | n8n implementation style | Standard nodes preferred; Code nodes only where necessary, kept small and documented. n8n's fixed retry interval is documented, not faked into exponential backoff. | PRD fairness rule. |
+| D30 | Statistics | Repetitions: 3 for small/medium, 1 for large (configurable). Report median + min/max (or IQR), sample size, cold vs steady state. | PRD §9 statistical discipline. |
+| D31 | Denominators | Report completion over all attempted and over valid attempted; invalid handling separately. | Avoid misleading rates. |
+| D32 | License | **MIT** default (pending confirmation) + `LICENSE` file. | Repo claims open-source but had no license. |
+| D33 | Intake parity | Both implementations persist a receipt, return 202, then process asynchronously. Python uses a bounded worker pool; n8n uses early "Respond to Webhook". | Makes latency/interruption comparable. |
+| D34 | Error taxonomy | Transient (timeout/429/5xx/reset) → bounded retry; malformed → one retry then degrade; 401/403 → immediate escalation; 429 honors `Retry-After`. | Explicit recovery policy. |
+| D35 | **External API simulation** | **Mockoon 9.11.0 (pinned) simulates the enrichment API.** The CRM simulator stays a thin custom FastAPI service backed by PostgreSQL. | User directive: remove custom enrichment mock code, keep stateful CRM semantics. |
+| D36 | Mockoon determinism | Fixed committed domain catalogue in a data bucket; **no faker/random helpers**; rules keyed on `event_id` + `X-FlowBench-Attempt`; one environment file per fault scenario; restart resets bucket state. | Mockoon's random helpers are not seedable. |
+| D37 | Mockoon call logging | Enable `--log-transactions`; controller ingests `/mockoon-admin/logs` into `sim.simulator_request_log`. No custom tap/proxy. Per-call duration is not in Mockoon logs, so configured latency + end-to-end latency are used and labeled. | Simplification without losing call/status/attempt accounting. |
+| D38 | Fault ownership | Enrichment faults → Mockoon responses/latency; CRM faults → CRM service admin hooks; duplicate delivery + interruption → controller. | Clear boundary and reproducible scenario setup. |
+| D39 | Correlation contract | Both implementations send `X-FlowBench-Run-Id`, `Event-Id`, `Implementation`, `Attempt` on every external call. | Lets Mockoon logs be attributed without trusting implementation cost claims. |
 
 ### Open questions (non-blocking — defaults above apply)
 
-1. **Cost rate values** ($/API call, $/container-hour, $/human-hour) are placeholders until confirmed. They are configurable; changing them re-prices a run without re-running the workload (raw usage is stored separately). Confirm real assumptions before publishing.
-2. **n8n image tag** must be pinned to a concrete version during task 6.1 (no `latest`). Exact tag chosen after checking availability.
-3. **Dashboard** is explicitly deferred. Confirm if it must be added before publication.
+1. **Cost rate values** ($/API call, $/container-hour, $/human-hour) are placeholders until confirmed. They are configurable; re-pricing reuses stored raw usage.
+2. **License**: MIT is the default; confirm before publishing.
+3. **Dashboard** is deferred. Confirm if it must be added before publication.
 
 ---
 
 ## Outcome Contract (frozen in task 1.1)
+
+### Contract version
+
+`lead-crm/v1` — stored on every run; comparisons refuse a mismatch.
 
 ### Inputs
 
@@ -86,9 +123,9 @@ These resolve ambiguities in the PRD. Defaults are chosen for defensibility and 
 
 | Field | Required | Rules |
 |---|---|---|
-| `event_id` | yes | UUID; idempotency key for delivery |
+| `event_id` | yes | UUID; delivery idempotency key |
 | `source` | yes | non-empty string, max 64 |
-| `received_at` | yes | ISO-8601 UTC |
+| `received_at` | yes | ISO-8601 UTC; drives last-write-wins |
 | `email` | yes | valid email; normalized trim+lowercase; business key |
 | `first_name` | yes | non-empty after trim |
 | `last_name` | yes | non-empty after trim |
@@ -98,11 +135,11 @@ These resolve ambiguities in the PRD. Defaults are chosen for defensibility and 
 
 ### Normalization
 
-Trim all strings; lowercase email and company; uppercase country; collapse internal whitespace; null/empty optional fields become `null`.
+Trim strings; lowercase email and company; uppercase country; collapse internal whitespace; empty optional fields → `null`.
 
-### Enrichment (simulated, deterministic per email domain)
+### Enrichment (Mockoon, deterministic per domain)
 
-Returns `industry`, `company_size`, `confidence` (0–1), `domain`. May be `unavailable` after retries — then the CRM record must carry `enrichment_status = "unavailable"` and still be verifiable.
+`GET /enrich/{domain}` returns `{domain, industry, company_size, confidence}` from a fixed catalogue. No random values. Fault scenarios alter status/latency/body deterministically.
 
 ### Qualification (deterministic)
 
@@ -115,35 +152,122 @@ qualified = enrichment_status == "enriched"
 
 ### Verified outcome (per valid event)
 
-All must hold:
-
-1. Exactly **one** CRM row for the business key.
-2. Row fields match the expected normalized + enriched values (or explicit `unavailable`).
+1. Exactly **one** CRM row for `(run_id, business_key)`.
+2. Row fields match expected normalized + enriched values (or explicit `unavailable`).
 3. `qualification_status` matches the reference rule.
 4. No duplicate-create audit entries for the key.
-5. No unexpected side effects (notifications/audit rows beyond the allowed set).
-6. The implementation's own success claim agrees with the verifier (false-success detection).
+5. No unexpected side effects.
+6. The implementation's self-verification agrees with the external verifier (false-success detection).
 
 Invalid event → expected behavior: **rejected, no CRM row, no side effect**; reported separately.
+
+### Duplicate modes
+
+| Mode | Shape | Expected |
+|---|---|---|
+| `duplicate_delivery` | same `event_id`, identical payload, delivered 2+ times | one row; all deliveries converge |
+| `repeat_lead` | new `event_id`, same normalized email, possibly changed fields | one row; deterministic winner by `received_at` (tie: `event_id`) |
+
+### Fault expectation matrix
+
+| Scenario | Expected terminal behavior | Verified? |
+|---|---|---|
+| Temporary enrichment outage | retries recover; enriched + rule qualification | yes |
+| Enrichment rate limit (429) | honors `Retry-After`; recovers within budget | yes |
+| CRM timeout | idempotent retry; one correct row | yes |
+| Duplicate webhook delivery | one row; both deliveries converge | yes |
+| Worker interruption | receipts + redelivery; recover or escalate | per event |
+| Malformed enrichment | one retry, then `unavailable` + `needs_review` + `escalated` | no |
+| Persistent enrichment outage | bounded stop; `unavailable` + `escalated`; never false success | no |
+
+---
+
+## Architecture
+
+```text
+                        Benchmark Controller
+                     /          |            \
+            Workload Generator  |        Fault Injector
+                                |         /           \
+                                |   Mockoon env     CRM admin
+                                |   (restart)       (fault config)
+                                v
+                    Event Distribution (202 + receipt)
+                       /                        \
+                  n8n Flow                  Python Flow
+                       \                        /
+                        \                      /
+                  HTTP (correlation headers)
+                    /                      \
+           Mockoon enrichment          CRM simulator
+           (stateless catalogue)      (stateful, sim schema)
+                    |                      |
+             admin transaction log    request log
+                    \                      /
+                     sim.simulator_request_log
+                                |
+                    Independent Verifier (read-only)
+                                |
+                 Cost + Metrics Collector
+                                |
+                        JSON / Markdown reports
+```
+
+### Service boundaries
+
+| Component | Implementation | Port (host) |
+|---|---|---|
+| Mockoon enrichment | `mockoon/cli:9.11.0`, environment JSON + data bucket | 8002 |
+| CRM simulator | Thin FastAPI + PostgreSQL, stateful, fault hooks | 8000 |
+| Python implementation | FastAPI + worker pool | 8001 |
+| n8n | Self-hosted Docker, pinned tag | 5678 |
+| PostgreSQL | Schemas `bench`, `sim`, `app` + `n8n` DB | 5433 |
+| Controller / verifier | Python CLI | — |
+
+**Mockoon is not the CRM.** It has no authoritative unique-key semantics, audit trail, or durable state suitable for verification. It simulates the enrichment dependency only.
+
+### Mockoon design (tasks 3.1, 3.5)
+
+- `mockoon/catalog/domains.json`: fixed domain catalogue (domain → industry, company_size, confidence).
+- `mockoon/environments/{none,temp-outage,rate-limit,timeout,malformed,persistent-outage}.json`: one environment per scenario.
+- Data bucket `enrichment-catalog`; CRUD route `/enrich` exposes `GET /enrich/:domain`.
+- Additional rule responses on the CRUD route (the bucket-linked default remains the success response):
+  - temporary outage: `X-FlowBench-Attempt ≤ 2` → 500;
+  - rate limit: attempt 1 → 429 + `Retry-After: 1`;
+  - timeout: response latency 5000 ms;
+  - malformed: 200 with invalid JSON;
+  - persistent: always 500.
+- No `faker`, `oneOf`, or random latency. Scenario files are hashed and recorded in run metadata.
+- Scenario selection = restart Mockoon with the chosen env (state resets, setup outside the measurement window).
+- Transaction logging enabled; controller ingests `/mockoon-admin/logs` after/during the run.
+
+### Interruption and correlation
+
+- Implementations return 202 only after writing `app.ingest_receipts`.
+- Every external call carries `X-FlowBench-Run-Id`, `X-FlowBench-Event-Id`, `X-FlowBench-Implementation`, `X-FlowBench-Attempt`.
+- Mockoon logs the headers; the CRM service logs its own requests with the same fields.
+- Cost counts come from these independent logs, never from implementation success claims.
 
 ---
 
 ## Data Model (task 0.4)
 
-| Table | Purpose |
+| Schema.Table | Purpose |
 |---|---|
-| `benchmark_runs` | run metadata, config, seed, versions, timestamps, status |
-| `workload_events` | generated dataset (immutable per run; includes `event_id`, payload, expected outcome) |
-| `crm_records` | **authoritative CRM state** (`UNIQUE(business_key)`) |
-| `crm_audit_log` | every create/update attempt + notification side effects |
-| `execution_state` | durable per-event state for idempotency/recovery (`UNIQUE(event_id)`) |
-| `execution_records` | start/end/status/error/recovery/attempt per event |
-| `simulator_request_log` | authoritative API call log (service, status, latency, fault, attempt) |
-| `cost_records` | ledger rows derived from usage + cost assumptions |
-| `fault_events` | injected fault metadata + observed behavior |
-| `maintenance_records` | manual intervention/maintenance log |
+| `bench.benchmark_runs` | run metadata, config, seed, contract version, versions, timestamps, status |
+| `bench.workload_events` | generated dataset; `base_expected_outcome`, duplicate mode, fault class |
+| `bench.verification_results` | per-event verifier verdict + violations |
+| `sim.crm_records` | **authoritative CRM state** (`UNIQUE(run_id, business_key)`) |
+| `sim.crm_audit_log` | every create/update attempt + notification side effects |
+| `sim.simulator_request_log` | every enrichment/CRM call: source, correlation IDs, status, timestamp, duration (nullable), fault |
+| `app.ingest_receipts` | accepted events (written before 202) |
+| `app.execution_state` | durable per-event state (`UNIQUE(run_id, event_id)`) |
+| `app.execution_records` | start/end/status/error/recovery/attempt per event |
+| `bench.cost_records` | ledger rows derived from usage + assumptions |
+| `bench.fault_events` | injected fault metadata + observed behavior |
+| `bench.maintenance_records` | manual intervention/maintenance log |
 
-`workload_events.expected_outcome` is computed once by the reference evaluator and frozen, so the verifier never shares mutable state with an implementation.
+**Roles:** `flowbench_bench` (own `bench`), `flowbench_sim` (own `sim`), `flowbench_app` (own `app`), `flowbench_verifier` (read-only on `bench` + `sim`). Implementations never receive `sim` credentials.
 
 ---
 
@@ -151,8 +275,8 @@ Invalid event → expected behavior: **rejected, no CRM row, no side effect**; r
 
 | Category | Default | Notes |
 |---|---|---|
-| Enrichment API call | $0.002 | per request, including retries |
-| CRM API call | $0.001 | per request, including retries |
+| Enrichment API call | $0.002 | per call, including retries |
+| CRM API call | $0.001 | per call, including retries |
 | Notification call | $0.0005 | only when enabled |
 | Infrastructure | $0.05 / container-hour | app containers |
 | Postgres | $0.03 / hour | shared |
@@ -160,249 +284,276 @@ Invalid event → expected behavior: **rejected, no CRM row, no side effect**; r
 | Maintenance | $75 / hour | manual log only |
 | LLM | $0 | unused in MVP |
 
-Rules: retries are counted as separate calls; **measured usage is stored separately from estimated dollars**; `cost_per_verified_outcome` returns `null` (not infinity/NaN) when verified outcomes = 0.
+**Ledger algebra (no double counting):**
+
+```
+total_cost       = api_cost + infrastructure_cost + human_cost + maintenance_cost
+retry_cost       = subset of api_cost where attempt > 1        (reported, NOT added)
+failed_exec_cost = api_cost of failed/escalated events
+                   + (execution_duration × infra_rate)         (reported, NOT added)
+llm_cost         = 0
+```
+
+`cost_per_verified_outcome` returns `null` when verified outcomes = 0. Measured usage is stored separately from estimated dollars.
 
 ---
 
 ## Task Board
 
-Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task must end with gates green + atomic commit + Section 13 (AGENTS.md learnings) appended.
+Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gates green + atomic commit + Section 13 (AGENTS.md learnings) appended.
 
 ### M0 — Foundation
 
-- [x] **0.1 Repository scaffold & tooling** — ✅ DONE (commit pending)
-  - Scope: git init; rename `prd,md` → `PRD.md`; create directory tree from master prompt §9; `pyproject.toml` (uv) with FastAPI/httpx/pydantic/pydantic-settings/psycopg/structlog/pytest/pytest-asyncio/respx; `Makefile` (`help`, `install`, `lint`, `typecheck`, `test`, `up`, `down`, `bench`); `.gitignore`; `.env.example`; `README.md` stub.
-  - Acceptance: `make install` succeeds; `uv run ruff check .` and `uv run mypy` run; `make help` lists targets; no secrets committed.
-  - Test phase: UNIT (tooling smoke).
-  - Depends: none.
+- [x] **0.1 Repository scaffold & tooling** — ✅ DONE (`66ba2f3`)
+  - Git init, `PRD.md` rename, package tree, `pyproject.toml` (uv), Makefile, `.gitignore`, `.env.example`, hooks, README, smoke test.
+  - Evidence: `ruff format --check`, `ruff check`, `mypy` strict, `pytest` green.
 
 - [ ] **0.2 Configuration & profiles**
-  - Scope: `configs/small.yaml`, `medium.yaml`, `large.yaml` (events/concurrency/duplicates/invalid/latency/failure), `configs/cost-model.yaml`, `configs/faults/*.yaml`; pydantic-settings loader with env overrides; config validation.
-  - Acceptance: profiles load and validate; invalid config yields actionable error; CLI overrides win over profile.
+  - Scope: `configs/small.yaml`, `medium.yaml`, `large.yaml` (events, concurrency, `duplicate_delivery_pct`, `repeat_lead_pct`, invalid %, latency, failure, repetitions), `configs/cost-model.yaml`, `configs/faults/*.yaml`; pydantic-settings loader; env overrides; explicit retry/timeout defaults.
+  - Acceptance: profiles validate; invalid config → actionable error; CLI overrides win; contract version present.
   - Test phase: UNIT.
   - Depends: 0.1.
 
 - [ ] **0.3 Docker Compose topology**
-  - Scope: `docker-compose.yml` with Postgres (host 5433), simulator (:8000), Python impl (:8001), n8n (:5678), optional Prometheus; shared network; equal CPU/mem limits for both implementations; healthchecks; volumes.
-  - Acceptance: `make up` brings all healthy; `docker compose config` valid; Postgres reachable on 5433; container limits visible in `docker inspect`.
-  - Test phase: INTEGRATION (container health only).
+  - Scope: Postgres (host 5433), `mockoon` (pinned 9.11.0, scenario env selected via `MOCKOON_ENV`), `crm-sim` (:8000), Python impl (:8001), n8n (:5678), simulator log ingestion; shared network; equal CPU/mem limits for the two implementations; healthchecks; volumes.
+  - Acceptance: `make up` → all healthy; `docker compose config` valid; Postgres on 5433; Mockoon admin API reachable internally; limits visible.
+  - Test phase: INTEGRATION.
   - Depends: 0.2.
 
-- [ ] **0.4 Database schema & migrations**
-  - Scope: numbered SQL migrations in `db/migrations/`; `scripts/migrate.py` (idempotent, tracks applied versions); all tables from Data Model; indexes (`crm_records.business_key UNIQUE`, `execution_state.event_id UNIQUE`, run/time indexes).
-  - Acceptance: migrate on empty DB creates schema; re-running is a no-op; `\d` shows constraints/indexes.
+- [ ] **0.4 Database schema, roles & migrations**
+  - Scope: numbered SQL migrations; `scripts/migrate.py`; schemas `bench`/`sim`/`app`; roles + grants; all tables from Data Model; `UNIQUE(run_id, business_key)`, `UNIQUE(run_id, event_id)`; privilege tests.
+  - Acceptance: migrate on empty DB; re-run no-op; `flowbench_app` cannot write/read `sim`; verifier is read-only; indexes present.
   - Test phase: INTEGRATION.
   - Depends: 0.3.
 
-- [ ] **0.5 Structured logging & correlation-ID base**
-  - Scope: shared logging helper (JSON, run_id/execution_id/event_id/implementation/attempt/scenario/outcome/duration); request middleware pattern; no bare `print`.
-  - Acceptance: sample log lines parse as JSON and carry all required fields; lint forbids `print(`.
+- [ ] **0.5 Structured logging & correlation IDs**
+  - Scope: shared JSON logger (run_id, execution_id, event_id, implementation, attempt, scenario, outcome, duration); middleware pattern; no bare `print`.
+  - Acceptance: log lines parse as JSON and carry all required fields; lint forbids `print(`.
   - Test phase: UNIT.
   - Depends: 0.1.
+
+- [ ] **0.6 License & repository hygiene**
+  - Scope: `LICENSE` (MIT pending confirmation), README license note.
+  - Acceptance: license file present; README links it.
+  - Test phase: DOCS.
+  - Depends: 0.1.
+
+- [ ] **0.7 CI pipeline**
+  - Scope: `.github/workflows/ci.yml` — lint, typecheck, unit tests; integration job with Postgres service; no secrets; artifacts on failure.
+  - Acceptance: workflow is valid; local equivalent `make lint typecheck test-unit` passes; integration job documented.
+  - Test phase: CI.
+  - Depends: 0.5.
 
 ### M1 — Contract, workload, simulator, verifier
 
 - [ ] **1.1 Lead event contract & validation**
-  - Scope: `flowbench/contract/models.py` Pydantic v2 models, normalization, validation errors; business-key function; frozen contract documented.
-  - Acceptance: table-driven tests cover valid, missing, malformed email, bad country, whitespace, unicode; normalization deterministic.
+  - Scope: `flowbench/contract/models.py` (Pydantic v2), normalization, validation errors, business-key function, `contract_version`, duplicate modes.
+  - Acceptance: table-driven tests (valid, missing, bad email, bad country, whitespace, unicode); normalization deterministic.
   - Test phase: UNIT.
   - Depends: 0.2.
 
 - [ ] **1.2 Qualification rules**
-  - Scope: pure `qualify(enrichment)` with the frozen rule; boundary tests (confidence 0.49/0.50, competitor, unavailable, sizes).
-  - Acceptance: 100% branch coverage on rule; no I/O.
+  - Scope: pure `qualify(enrichment)` with frozen rule; boundary tests (0.49/0.50, competitor, unavailable, sizes).
+  - Acceptance: full branch coverage; no I/O.
   - Test phase: UNIT.
   - Depends: 1.1.
 
 - [ ] **1.3 Reference expected-outcome evaluator**
-  - Scope: pure `expected_outcome(event, enrichment)` producing the target CRM row or `rejected`; used to freeze dataset expectations and by the verifier.
-  - Acceptance: same inputs → identical output; invalid events → rejected with reason.
+  - Scope: `base_expected_outcome(event, enrichment)` + scenario-aware expectation function (D23); used to freeze dataset expectations and by the verifier.
+  - Acceptance: same inputs → identical output; invalid → rejected; fault scenarios map to documented terminal states.
   - Test phase: UNIT.
   - Depends: 1.1, 1.2.
 
 - [ ] **1.4 Contract test suite**
-  - Scope: consolidate 1.1–1.3 tests; golden fixtures in `tests/fixtures/contract/`.
-  - Acceptance: `pytest tests/test_contract.py` green; mutation of a golden fixture fails.
+  - Scope: consolidate 1.1–1.3; golden fixtures; duplicate modes; contract version.
+  - Acceptance: suite green; mutating a golden fixture fails.
   - Test phase: UNIT.
   - Depends: 1.3.
 
 - [ ] **2.1 Deterministic workload generator**
-  - Scope: `benchmark/workload.py` — count, duplicate %, invalid %, seed; stable ordering; emits both `event_id` and duplicate deliveries; writes dataset to DB + JSON snapshot.
-  - Acceptance: same seed → byte-identical manifest; different seed differs; duplicate/invalid proportions within ±1 event of target; generated emails unique except duplicates.
+  - Scope: `benchmark/workload.py` — events count, `duplicate_delivery_pct`, `repeat_lead_pct`, invalid %, seed; stable ordering; writes `bench.workload_events` + JSON manifest.
+  - Acceptance: same seed → byte-identical manifest; percentages within ±1 event; repeat leads share email; duplicate deliveries reuse `event_id`.
   - Test phase: UNIT.
   - Depends: 1.1.
 
 - [ ] **2.2 Dataset manifest & hash**
-  - Scope: canonical JSON manifest (sorted keys) + SHA-256; stored on `benchmark_runs`; both implementations consume the exact same manifest.
-  - Acceptance: hash stable across runs/machines; tampering detected.
+  - Scope: canonical JSON (sorted keys) + SHA-256; stored on the run; both implementations consume the same manifest; contract version included.
+  - Acceptance: hash stable across runs/machines; tampering detected; comparison refuses mismatch.
   - Test phase: UNIT.
   - Depends: 2.1.
 
-- [ ] **2.3 Workload tests**
-  - Scope: determinism, percentages, manifest hash, invalid-event shape, duplicate-delivery semantics.
-  - Acceptance: suite green; no randomness without seed.
-  - Test phase: UNIT.
-  - Depends: 2.2.
-
-- [ ] **3.1 Enrichment logic + API**
-  - Scope: `simulator/enrichment_logic.py` (deterministic per domain); `simulator/enrichment_api.py` `POST /enrich` with configurable latency distribution; response schema.
-  - Acceptance: same email → same enrichment; latency config honored within tolerance; `/health` works.
-  - Test phase: UNIT (logic) + INTEGRATION (endpoint).
+- [ ] **3.1 Mockoon enrichment environment & catalogue** *(spike gate)*
+  - Scope: pin `mockoon/cli:9.11.0`; fixed domain catalogue; data bucket + CRUD route `/enrich/:domain`; scenario environment files; Docker service; API contract doc.
+  - Acceptance: same domain → identical response across restarts; CRUD route returns catalogue data; no faker/random; scenario env loads; admin API reachable; both implementations can call it.
+  - Test phase: INTEGRATION.
   - Depends: 0.3, 1.3.
+  - **Gate:** prove data-bucket CRUD + rule responses + latency work before building the rest.
 
-- [ ] **3.2 CRM API**
-  - Scope: `POST /crm/upsert` by business key; `GET /crm/{key}`; writes `crm_records` + `crm_audit_log`; idempotent upsert; 409/conflict semantics documented.
-  - Acceptance: two upserts → one row, two audit entries; wrong key → separate row (verifier catches); health works.
+- [ ] **3.2 CRM simulator (custom, stateful)**
+  - Scope: `POST /crm/upsert` (last-write-wins by `received_at`, tie `event_id`; `409` stale), `GET /crm/{business_key}`, `GET /health`; writes `sim.crm_records` + `sim.crm_audit_log`; correlation headers.
+  - Acceptance: two upserts → one row, two audit entries; stale write rejected; wrong key → separate row (verifier catches); health works.
   - Test phase: INTEGRATION.
   - Depends: 0.4.
 
 - [ ] **3.3 Optional notification stub**
-  - Scope: `POST /notify`; disabled by default; when enabled writes audit side effect and counts a call.
+  - Scope: `POST /notify`; disabled by default; when enabled writes an audit side effect and a request-log row.
   - Acceptance: disabled → no side effects; enabled → exactly one audit row per send.
   - Test phase: INTEGRATION.
-  - Depends: 0.4.
+  - Depends: 3.2.
 
-- [ ] **3.4 Simulator request logging middleware**
-  - Scope: every request → `simulator_request_log` (run_id, impl, event_id, attempt, service, status, latency_ms, fault, timestamp); headers `X-FlowBench-*`.
-  - Acceptance: every call (success, 429, 500, timeout, malformed) is logged exactly once; missing headers rejected/annotated.
+- [ ] **3.4 Call logging & Mockoon log ingestion**
+  - Scope: enable `--log-transactions`; controller pages `/mockoon-admin/logs` into `sim.simulator_request_log`; CRM middleware logs its own calls; response bodies capped; correlation fields parsed.
+  - Acceptance: every enrichment/CRM call appears exactly once; retries distinguishable by attempt; no implementation self-report needed; ingestion is idempotent.
   - Test phase: INTEGRATION.
-  - Depends: 3.1–3.3.
+  - Depends: 3.1, 3.2.
 
 - [ ] **3.5 Deterministic fault engine**
-  - Scope: `simulator/faults.py` — latency, failure probability, 429, 500, timeout-delay, malformed payload, outage windows, persistent outage; seeded + scenario-driven; per-service.
-  - Acceptance: same seed/scenario → identical fault sequence (test by replaying 1,000 requests); each fault mode reproducible.
-  - Test phase: UNIT.
-  - Depends: 3.4.
+  - Scope: scenario registry; Mockoon env selection (restart); CRM fault hooks (`POST /admin/faults`, token-protected, local only); rules keyed on `event_id` + attempt; `fault_events` records.
+  - Acceptance: same `(scenario, seed)` → identical fault sequence; each of the 7 scenarios reproducible; CRM/enrichment fault ownership documented.
+  - Test phase: INTEGRATION.
+  - Depends: 3.1, 3.2, 3.4.
 
 - [ ] **3.6 Simulator test suite**
-  - Scope: endpoint + fault-mode tests; assert request log completeness; assert no real external calls.
-  - Acceptance: suite green; fault coverage table shows all seven scenario primitives.
+  - Scope: Mockoon catalogue determinism, rule replay, latency/timeout behavior, CRM semantics, log completeness, all seven primitives.
+  - Acceptance: suite green; fault coverage table complete; no real external calls.
   - Test phase: INTEGRATION.
   - Depends: 3.5.
 
 - [ ] **4.1 Independent verifier core**
-  - Scope: `benchmark/verifier.py` reads `workload_events.expected_outcome` + authoritative `crm_records`/`crm_audit_log`; emits per-event `OutcomeRecord` and violations; never reads implementation success flags as truth.
-  - Acceptance: valid run → all verified; report includes counts + violation details.
+  - Scope: `benchmark/verifier.py` reads `bench.workload_events` + `sim.crm_records`/`sim.crm_audit_log` (read-only) + scenario expectations; emits per-event verdicts + violations; never trusts implementation flags.
+  - Acceptance: valid run → all verified; report includes counts + violation details; run-scoped.
   - Test phase: INTEGRATION.
   - Depends: 1.3, 3.2.
 
 - [ ] **4.2 Verifier detection tests (adversarial)**
-  - Scope: deliberately corrupt DB state and assert detection: missing row, duplicate row, wrong field, incomplete enrichment, wrong qualification, unexpected side effect, false success.
-  - Acceptance: one test per failure class; every corruption flips verdict to failed; no false negatives.
+  - Scope: corrupt DB state and assert detection: missing row, duplicate row, wrong field, incomplete enrichment, wrong qualification, unexpected side effect, false success, stale-write overwrite, cross-run leakage.
+  - Acceptance: one test per failure class; every corruption flips the verdict; no false negatives.
   - Test phase: INTEGRATION.
   - Depends: 4.1.
 
 - [ ] **4.3 Verifier CLI + JSON output**
-  - Scope: `python -m benchmark.verifier --run-id`; JSON schema `verification/v1`.
-  - Acceptance: deterministic output; exit code non-zero on violations; schema validated.
+  - Scope: `python -m benchmark.verifier --run-id`; schema `verification/v1`.
+  - Acceptance: deterministic output; non-zero exit on violations; schema validated.
   - Test phase: INTEGRATION.
   - Depends: 4.2.
+
+- [ ] **4.4 Run isolation & reset harness**
+  - Scope: reset `sim`/`app`/`bench` per run; `run_id` scoping; verify no cross-run rows; reuse the same dataset across implementations.
+  - Acceptance: run Python then n8n on the same dataset; zero leakage; verifier sees only the current run; test fails if reset is skipped.
+  - Test phase: INTEGRATION.
+  - Depends: 4.1, 0.4.
 
 ### M2 — Python implementation
 
 - [ ] **5.1 Ingestion API**
-  - Scope: `implementations/python/api.py` `POST /webhook/lead`; validate/normalize; 202 accept; reject invalid with 422 + reason; structured logs; bind event to run_id.
-  - Acceptance: valid event accepted; invalid rejected; duplicate delivery accepted idempotently; no business logic in route.
+  - Scope: `POST /webhook/lead`; validate/normalize; persist `ingest_receipts` **before** 202; enqueue to bounded worker pool; reject invalid with 422 + reason; structured logs.
+  - Acceptance: valid → 202 + receipt; invalid → 422; duplicate delivery idempotent; no business logic in the route.
   - Test phase: UNIT.
   - Depends: 1.4, 0.5.
 
 - [ ] **5.2 Adapters + bounded retry/timeout**
-  - Scope: `services.py` protocols for enrichment/CRM; httpx async clients with explicit connect/read timeouts; max 3 attempts; exponential backoff + jitter; retry only transient classes (429/5xx/timeout), never 4xx validation.
-  - Acceptance: mocked respx tests prove attempt counts, backoff bounds, permanent-failure stop; no unbounded retry.
+  - Scope: protocols for enrichment/CRM; httpx async clients; explicit connect/read timeouts; max 3 attempts; exponential backoff + jitter; error taxonomy (D34); correlation + attempt headers.
+  - Acceptance: respx tests prove attempt counts, backoff bounds, `Retry-After` handling, permanent-failure stop; no unbounded retry.
   - Test phase: UNIT.
   - Depends: 5.1.
 
 - [ ] **5.3 Idempotency & durable state**
-  - Scope: `execution_state` upsert with `UNIQUE(event_id)`; state machine (`received → enriching → crm_syncing → verified/failed/escalated`); DB transaction boundaries; duplicate delivery returns prior result.
-  - Acceptance: concurrent duplicate deliveries → one CRM write; crash between steps resumes correctly; no in-memory-only state.
+  - Scope: `execution_state` upsert with `UNIQUE(run_id, event_id)`; DB transactions; duplicate delivery returns prior result; repeat-lead convergence via CRM last-write-wins.
+  - Acceptance: concurrent duplicate deliveries → one CRM write; crash between steps resumes; no in-memory-only state.
   - Test phase: INTEGRATION.
   - Depends: 5.2, 0.4.
 
 - [ ] **5.4 Recovery & escalation**
-  - Scope: startup sweep of incomplete states; `recovery.py` policy; persistent failure → dead-letter/escalated state, never false success; metrics for recovery.
-  - Acceptance: injected crash resumes; exhausted retries → escalated; verifier still sees correct/absent state.
+  - Scope: startup sweep of incomplete states; redelivery handling; persistent failure → `escalated`, never false success; recovery metrics.
+  - Acceptance: injected crash resumes; exhausted retries → escalated; verifier sees correct/absent state.
   - Test phase: INTEGRATION.
   - Depends: 5.3.
 
 - [ ] **5.5 Prometheus metrics**
   - Scope: `/metrics` — counters (requests, retries, failures by class), histograms (latency), gauges (in-flight); run_id labels.
-  - Acceptance: metrics scrape works; values reconcile with DB counts.
+  - Acceptance: scrape works; values reconcile with DB counts.
   - Test phase: INTEGRATION.
   - Depends: 5.4.
 
-- [ ] **5.6 Python unit + integration suite**
-  - Scope: complete tests for 5.1–5.5; mocked HTTP at boundary; integration against real simulator + Postgres.
-  - Acceptance: suite green in < 60s (unit) and via compose gate (integration).
-  - Test phase: UNIT + INTEGRATION.
-  - Depends: 5.5.
-
-- [ ] **5.7 Python fault-scenario tests**
-  - Scope: all seven scenarios against Python impl; assert safe outcome + escalation + no duplicate CRM rows.
-  - Acceptance: scenario matrix green; evidence logs per scenario.
+- [ ] **5.6 Self-verification read-back**
+  - Scope: after upsert, `GET /crm/{business_key}`; compare fields + qualification + enrichment status; mismatch → one retry → `verification_failed`/`escalated`.
+  - Acceptance: bad CRM response → no `verified`; correct response → verified; false-success test passes.
   - Test phase: INTEGRATION.
+  - Depends: 5.3.
+
+- [ ] **5.7 Python test suite (unit, integration, faults)**
+  - Scope: tests for 5.1–5.6; mocked HTTP boundary; real Mockoon + CRM + Postgres; all 7 fault scenarios.
+  - Acceptance: unit < 60s; integration via compose gate; fault matrix green; no duplicate rows.
+  - Test phase: UNIT + INTEGRATION.
   - Depends: 5.6, 3.5.
 
 ### M3 — n8n implementation
 
 - [ ] **6.1 n8n service + pinned version**
-  - Scope: pinned image tag (no `latest`); Postgres-backed n8n DB (separate database); env vars; import script; health check.
-  - Acceptance: n8n UI/API healthy; version recorded in run metadata; imports workflow.
+  - Scope: pinned image tag (no `latest`); separate `n8n` DB; auth mechanism verified for that version; import script; health check.
+  - Acceptance: n8n healthy; version in run metadata; workflow imports; auth documented.
   - Test phase: INTEGRATION.
   - Depends: 0.3.
 
 - [ ] **6.2 Workflow JSON (functional path)**
-  - Scope: Webhook → Code(validate/normalize) → Postgres(dedup/state) → HTTP(enrich, timeout+retry) → Code(qualify) → HTTP(CRM upsert) → Postgres(execution log) → Respond; exported JSON version-controlled.
-  - Acceptance: same 100-event dataset produces identical verified CRM state as Python; JSON valid and re-importable.
+  - Scope: Webhook → receipt Postgres insert → **Respond to Webhook 202** → Set/IF validation → Postgres dedup → HTTP enrichment (timeout + retry) → qualification (prefer standard nodes) → HTTP CRM upsert → HTTP CRM read-back → Postgres execution log; exported JSON version-controlled. Code nodes only where necessary and documented.
+  - Acceptance: same dataset → identical verified CRM state as Python; JSON re-importable; each Code node documented.
   - Test phase: INTEGRATION.
   - Depends: 6.1, 4.1.
 
-- [ ] **6.3 Idempotency for duplicate deliveries**
-  - Scope: dedupe by `event_id` in `execution_state`; CRM upsert by business key; behavior on concurrent duplicates.
-  - Acceptance: duplicate delivery → one record; audit shows no duplicate create.
+- [ ] **6.3 Idempotency for duplicate delivery & repeat leads**
+  - Scope: dedupe by `(run_id, event_id)`; CRM upsert by business key; concurrent duplicates; stale-write handling.
+  - Acceptance: duplicate delivery → one row; repeat lead → deterministic winner; audit shows no duplicate create.
   - Test phase: INTEGRATION.
   - Depends: 6.2.
 
 - [ ] **6.4 Retry, timeout & error workflow**
-  - Scope: node-level retry (bounded), HTTP timeout, error workflow → log + escalate; no infinite retry; persistent failure visible.
+  - Scope: bounded node retries, HTTP timeout, error workflow → log + escalate; no infinite retry; persistent failure visible; fixed-interval retry documented.
   - Acceptance: 429/5xx/timeout recovered per policy; persistent outage escalates; execution log matches.
   - Test phase: INTEGRATION.
   - Depends: 6.3.
 
 - [ ] **6.5 n8n fault-scenario tests**
-  - Scope: seven scenarios against n8n; parity assertions vs documented expectations.
-  - Acceptance: scenario matrix green; no duplicate rows; false success absent.
+  - Scope: all seven scenarios; parity assertions vs documented expectations; no duplicate rows; no false success.
+  - Acceptance: scenario matrix green; evidence logs saved.
   - Test phase: INTEGRATION.
   - Depends: 6.4, 3.5.
 
-- [ ] **6.6 n8n configuration documentation**
-  - Scope: `implementations/n8n/README.md` — credentials, env, import, assumptions, license, Node/PG overhead, recovery semantics.
+- [ ] **6.6 n8n self-verification read-back**
+  - Scope: GET CRM after upsert; IF compare; mismatch → error workflow/escalate; never respond success.
+  - Acceptance: bad CRM response → no verified; correct → verified.
+  - Test phase: INTEGRATION.
+  - Depends: 6.2.
+
+- [ ] **6.7 n8n configuration documentation**
+  - Scope: `implementations/n8n/README.md` — credentials, env, import, node-by-node logic, assumptions, license, Node/PG overhead, retry/recovery differences.
   - Acceptance: fresh reader can import/run; differences from Python enumerated.
   - Test phase: DOCS.
-  - Depends: 6.5.
+  - Depends: 6.5, 6.6.
 
 ### M4 — Controller, ledger, metrics, reports
 
 - [ ] **7.1 Fault injector**
-  - Scope: `benchmark/fault_injector.py` — scenario registry (7), deterministic scheduling, configures simulator, triggers duplicate delivery, performs container restart for interruption, records `fault_events`.
-  - Acceptance: each scenario reproducible by `(scenario, seed)`; observed vs expected behavior recorded.
+  - Scope: `benchmark/fault_injector.py` — scenario registry; Mockoon env restart; CRM fault admin calls; duplicate delivery; container restart; `fault_events`; log ingestion hooks.
+  - Acceptance: each scenario reproducible by `(scenario, seed)`; observed vs expected recorded; setup excluded from measurement window.
   - Test phase: INTEGRATION.
   - Depends: 3.5, 0.3.
 
 - [ ] **7.2 Benchmark controller**
-  - Scope: `benchmark/controller.py` — reset run → generate dataset → apply scenario → drive load with concurrency → wait/drain → verify → persist results; target `python|n8n|both`.
-  - Acceptance: one command runs a full benchmark; partial failures reported; controller never trusts impl success.
+  - Scope: reset → generate dataset → apply scenario → drive load with concurrency → wait/drain → ingest logs → verify → persist results; targets `python|n8n|both`.
+  - Acceptance: one command runs a full benchmark; partial failures reported; never trusts implementation success.
   - Test phase: INTEGRATION.
-  - Depends: 2.2, 4.3, 7.1.
+  - Depends: 2.2, 4.4, 7.1.
 
 - [ ] **7.3 Run metadata & reproducibility**
-  - Scope: capture git commit, image digests, python/node/n8n versions, host info, config, seed, dataset hash, timestamps, cold-start vs steady-state marker.
-  - Acceptance: JSON report contains all fields; two runs on same seed share dataset hash.
+  - Scope: git commit, image digests, Mockoon version + env hash, Python/Node/n8n versions, host info, config, seed, dataset hash, contract version, timestamps, cold/steady marker.
+  - Acceptance: all fields present; two runs with the same seed share dataset hash.
   - Test phase: INTEGRATION.
   - Depends: 7.2.
 
 - [ ] **7.4 CLI**
-  - Scope: `flowbench run --impl ... --profile ... --scenario ... [--seed] [--events]`; `flowbench verify --run-id`; exit codes.
-  - Acceptance: `--help` complete; override flags win; zero-outcome run exits non-zero but still writes report.
+  - Scope: `flowbench run --impl ... --profile ... --scenario ... [--seed] [--events] [--repetitions]`; `flowbench verify --run-id`; exit codes.
+  - Acceptance: `--help` complete; overrides win; zero-outcome run exits non-zero but still writes a report.
   - Test phase: UNIT.
   - Depends: 7.3.
 
@@ -412,153 +563,165 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task must end with 
   - Test phase: UNIT.
   - Depends: 7.4.
 
+- [ ] **7.6 Repetition runner & aggregation**
+  - Scope: N repetitions (3 small/medium, 1 large); aggregate median + min/max (or IQR); keep per-run raw data; cold vs steady state.
+  - Acceptance: aggregation math tested; sample sizes reported; no single-run conclusion.
+  - Test phase: INTEGRATION.
+  - Depends: 7.2.
+
 - [ ] **8.1 Cost ledger**
-  - Scope: derive `cost_records` from `simulator_request_log` + measured infra wall-clock + optional manual labor; explicit assumptions version; usage vs dollars separated.
-  - Acceptance: ledger totals reconcile with raw call counts; re-pricing does not require re-running workload; no double counting.
+  - Scope: derive `cost_records` from `sim.simulator_request_log` + measured infra wall-clock + manual labor; assumptions version; D26 algebra; raw usage separated from dollars.
+  - Acceptance: totals reconcile with raw call counts; no double counting; re-pricing without re-running.
   - Test phase: UNIT.
   - Depends: 7.2, 0.4.
 
 - [ ] **8.2 Economic metrics**
   - Scope: total/API/infra/retry/failure/human/maintenance cost; cost per verified outcome; cost per attempted event; null-safe division; failure cost.
-  - Acceptance: table-driven math tests incl. 0 verified, 0 attempted, all-failed; formulas documented.
+  - Acceptance: table-driven math (0 verified, 0 attempted, all failed); formulas documented.
   - Test phase: UNIT.
   - Depends: 8.1.
 
 - [ ] **8.3 Reliability metrics**
-  - Scope: verified completion, failure, duplicate side-effect, data correctness, recovery success, escalation, unresolved count, MTTR.
-  - Acceptance: metrics reconcile with verifier output; definitions in `docs/metrics.md`.
+  - Scope: verified completion (all + valid), failure, duplicate side-effect, data correctness, recovery success, escalation, unresolved count, MTTR; three denominators (D31).
+  - Acceptance: reconciles with verifier; definitions in `docs/metrics.md`.
   - Test phase: UNIT.
   - Depends: 4.1, 8.1.
 
 - [ ] **8.4 Performance metrics**
-  - Scope: median/P95/P99 (sample-gated), throughput, queue wait, recovery latency; cold vs steady state.
-  - Acceptance: quantile tests on known distributions; insufficient sample returns labeled value.
+  - Scope: median/P95/P99 (sample-gated), throughput, queue wait (`started_at − accepted_at`), recovery latency; cold vs steady state.
+  - Acceptance: quantile tests on known distributions; insufficient sample labeled.
   - Test phase: UNIT.
   - Depends: 7.3.
 
 - [ ] **8.5 Operational metrics**
-  - Scope: manual intervention minutes, maintenance hours, incident count, deployment/diagnosis effort from `maintenance_records`; measurement procedure doc.
-  - Acceptance: missing data renders `not_measured`; no fabricated values.
+  - Scope: manual intervention minutes, maintenance hours, incidents, deployment/diagnosis effort from `maintenance_records`; measurement procedure.
+  - Acceptance: missing data → `not_measured`; no fabricated values.
   - Test phase: UNIT.
   - Depends: 8.1.
 
 - [ ] **8.6 Metrics test suite**
-  - Scope: consolidate 8.2–8.5 edge cases + reconciliation.
-  - Acceptance: suite green; property-style checks for monotonicity.
+  - Scope: 8.2–8.5 edge cases + reconciliation + no-double-count invariant.
+  - Acceptance: green; property checks for monotonicity.
   - Test phase: UNIT.
   - Depends: 8.5.
 
 - [ ] **9.1 JSON report**
-  - Scope: `reports/run-<id>.json` schema `flowbench/report/v1`: metadata, workload, outcomes, reliability, performance, costs, limitations.
-  - Acceptance: schema-validated; deterministic ordering; includes assumptions + seed.
+  - Scope: `reports/run-<id>.json` schema `flowbench/report/v1`: metadata, workload, contract version, dataset hash, outcomes, reliability, performance, costs, assumptions, limitations.
+  - Acceptance: schema-validated; deterministic ordering; includes seed + hashes.
   - Test phase: UNIT.
   - Depends: 8.6.
 
 - [ ] **9.2 Markdown report**
-  - Scope: human-readable single-run report from JSON; tables, assumptions, limitations.
-  - Acceptance: generated file matches golden structure; numbers match JSON.
+  - Scope: human-readable single-run report from JSON; tables; assumptions; limitations.
+  - Acceptance: structure matches golden; numbers match JSON.
   - Test phase: UNIT.
   - Depends: 9.1.
 
 - [ ] **9.3 Comparison report**
-  - Scope: side-by-side both implementations; trade-offs; conditions where each wins; no single-metric winner; warns on differing datasets.
-  - Acceptance: rejects comparison when dataset hashes differ; includes variability/sample sizes.
+  - Scope: side-by-side; trade-offs; conditions where each wins; no single-metric winner; refuses mismatched dataset/contract/version; variability + sample sizes.
+  - Acceptance: mismatch rejection tested; no fabricated numbers.
   - Test phase: UNIT.
   - Depends: 9.2.
-
-- [ ] **9.4 Report tests**
-  - Scope: golden fixtures; zero-outcome; mismatched datasets; missing manual data.
-  - Acceptance: suite green; no fabricated numbers.
-  - Test phase: UNIT.
-  - Depends: 9.3.
 
 ### M5 — End-to-end validation & evidence
 
 - [ ] **10.1 E2E functional parity (100 events)**
   - Scope: both implementations, same manifest, scenario `none`; independent verifier confirms equivalent CRM state.
-  - Acceptance: verified outcomes equal; zero duplicates; zero false success; evidence saved to `reports/`.
+  - Acceptance: verified outcomes equal; zero duplicates; zero false success; evidence in `reports/`.
   - Test phase: INTEGRATION.
-  - Depends: 5.7, 6.5, 9.4.
+  - Depends: 5.7, 6.7, 9.3.
 
 - [ ] **10.2 E2E fault matrix (both implementations)**
-  - Scope: seven scenarios × both implementations; record observed behavior + unresolved failures.
-  - Acceptance: each scenario matches documented expected behavior; persistent failure escalates, never false success.
+  - Scope: 7 scenarios × both; record observed behavior + unresolved failures.
+  - Acceptance: each scenario matches the matrix; persistent failure escalates; never false success.
   - Test phase: INTEGRATION.
   - Depends: 10.1, 7.1.
 
-- [ ] **10.3 Repeatability check**
-  - Scope: same seed twice per implementation; compare dataset hash, outcome counts, cost usage (allow timing tolerance only).
-  - Acceptance: dataset + outcomes identical; latency reported with variability, not claimed identical.
+- [ ] **10.3 Repeatability & repetitions**
+  - Scope: same seed twice; N repetitions; dataset hash + outcome equality; variability for latency.
+  - Acceptance: dataset/outcomes identical; latency reported with variability; no single-run claims.
   - Test phase: INTEGRATION.
-  - Depends: 10.2.
+  - Depends: 10.2, 7.6.
 
 - [ ] **10.4 Cost reconciliation**
-  - Scope: assert ledger totals == sum of logged calls × unit prices + infra allocation; flag any mismatch.
-  - Acceptance: reconciliation report green; unmatched calls = 0.
+  - Scope: ledger totals == logged calls × prices + infra allocation; no-double-count invariant.
+  - Acceptance: reconciliation green; unmatched calls = 0.
   - Test phase: INTEGRATION.
   - Depends: 8.6, 10.3.
 
-- [ ] **10.5 Generate sample reports**
-  - Scope: run small + medium profiles, `none` + selected faults; store JSON+MD in `reports/samples/`; record environment.
-  - Acceptance: real generated artifacts (not hand-written); commands reproducible.
+- [ ] **10.5 Sample reports**
+  - Scope: small + medium, `none` + selected faults; JSON+MD in `reports/samples/`; environment recorded.
+  - Acceptance: real generated artifacts; commands reproducible.
   - Test phase: INTEGRATION.
   - Depends: 10.4.
 
 - [ ] **10.6 Full gate run**
-  - Scope: `make lint && make typecheck && make test-unit && make test-integration && make e2e`.
-  - Acceptance: all green from clean checkout; logs archived.
+  - Scope: `make lint typecheck test-unit test-integration e2e`.
+  - Acceptance: all green from a clean checkout; logs archived.
   - Test phase: ALL.
   - Depends: 10.5.
 
+- [ ] **10.7 Cross-run isolation test**
+  - Scope: run Python then n8n on the same dataset; assert no CRM/audit/execution rows leak; verifier scopes correctly.
+  - Acceptance: zero leakage; test fails if reset is skipped.
+  - Test phase: INTEGRATION.
+  - Depends: 10.1.
+
+- [ ] **10.8 Maintenance drill**
+  - Scope: controlled change (add `company_size` value + adjust qualification threshold), update both implementations, retest; record engineering/test minutes, regressions, notes.
+  - Acceptance: documented procedure; both implementations updated; effort recorded manually; marked observed, not instrumented.
+  - Test phase: INTEGRATION.
+  - Depends: 10.2.
+
 ### M6 — Documentation
 
-- [ ] **11.1 README** — overview, quickstart, one-command benchmark, acceptance evidence, limitations. Depends: 10.6.
-- [ ] **11.2 `docs/architecture.md`** — components, data flow, independence of verifier, deployment topology. Depends: 10.6.
-- [ ] **11.3 `docs/methodology.md`** — workload profiles, phases, statistical discipline, fairness rules, reproducibility. Depends: 10.6.
-- [ ] **11.4 `docs/metrics.md`** — every metric definition + formula + edge cases. Depends: 8.6.
-- [ ] **11.5 `docs/cost-model.md`** — assumptions, usage vs dollars, re-pricing, no savings claims. Depends: 8.6.
-- [ ] **11.6 `docs/running-benchmarks.md`** — exact commands per profile/scenario, troubleshooting. Depends: 10.6.
-- [ ] **11.7 `docs/limitations.md`** — platform differences, manual-measurement procedure, sample-size caveats, validity threats. Depends: 10.6.
-- [ ] **11.8 Final engineering summary** — implemented/tested/results/limitations/unfinished/exact repro commands. Depends: 11.1–11.7.
+- [ ] **11.1 README** — overview, quickstart, one-command benchmark, evidence, limitations. Depends: 10.6.
+- [ ] **11.2 `docs/architecture.md` + `docs/methodology.md`** — components, boundaries (Mockoon vs CRM), data flow, fairness, statistical discipline, reproducibility. Depends: 10.6.
+- [ ] **11.3 `docs/metrics.md` + `docs/cost-model.md`** — every metric/formula, denominators, ledger algebra, assumptions, no-savings-claims. Depends: 8.6.
+- [ ] **11.4 `docs/running-benchmarks.md`** — commands, profiles, scenarios, troubleshooting, Mockoon env selection. Depends: 10.6.
+- [ ] **11.5 `docs/limitations.md` + final engineering summary** — platform differences, manual measurement procedure, sample-size caveats, validity threats, what was implemented/tested/results/unfinished. Depends: 11.1–11.4.
 
 ---
 
 ## MVP Definition of Done (evidence required)
 
-Every item below must have a command + saved output, not a claim:
-
 - [ ] Both implementations process the **same 100-event manifest** (hash match).
 - [ ] Independent verifier confirms **equivalent CRM state**; intentionally corrupted state is detected.
-- [ ] Duplicate delivery and duplicate business lead create **no duplicate CRM rows**.
+- [ ] Duplicate delivery and repeat lead create **no duplicate CRM rows**.
 - [ ] Invalid inputs are **consistently rejected** by both.
 - [ ] 429/500/timeout handled with **bounded retry + timeout**; persistent outage **escalates**.
-- [ ] Container interruption **does not corrupt state**; recovery succeeds or escalates.
-- [ ] Every API call + retry is in `simulator_request_log`; ledger reconciles.
-- [ ] `cost_per_verified_outcome` reported, null-safe, with assumptions disclosed.
+- [ ] Container interruption **does not corrupt state**; recovery succeeds or escalates; receipts prove redelivery.
+- [ ] Every enrichment/CRM call + retry is in `sim.simulator_request_log` (Mockoon admin logs + CRM logs).
+- [ ] `cost_per_verified_outcome` reported, null-safe, assumptions disclosed, no double counting.
 - [ ] Human intervention is **manual-logged or marked not measured**.
-- [ ] Re-running with the same config + seed reproduces dataset/outcomes.
+- [ ] Same config + seed reproduces dataset/outcomes; repetitions report variability.
 - [ ] JSON **and** Markdown reports generated by an actual run.
 - [ ] `docker compose up` + documented commands start the whole MVP.
 - [ ] `make test` passes locally and in CI.
+- [ ] Implementations cannot read/write `sim` schema (privilege test).
 
 ---
 
 ## Known Risks / Gotchas
 
-1. **Port 5432 occupied** — use 5433 on the host (already decided).
-2. **n8n fairness** — n8n runs Node + its own DB; document overhead instead of hiding it. Pin image; never `latest`.
-3. **Worker interruption determinism** — container restart timing is inherently racy. Mitigate with controller-side redelivery + durable state, and record observed timing.
-4. **Simulator determinism vs concurrency** — fault selection must be keyed by `(run, event, attempt, request_seq)`, not wall-clock alone, or runs won't reproduce.
-5. **Verifier independence** — it may share the *world definition* (enrichment logic) with the simulator, but never the implementation's code or success flags. Document this boundary.
-6. **DB uniqueness can mask bugs** — keep `crm_audit_log` so duplicate-create attempts are still observable.
-7. **Cost model is illustrative** — never publish savings claims; label every dollar as modeled.
-8. **P99 with small samples** — gate at n ≥ 1000; small profile must show `insufficient_sample`.
-9. **Docker image pulls** — n8n/Postgres images require network on first run; report exact digests.
-10. **Time-based metrics** — record cold-start separately; do not mix with steady-state.
+1. **Mockoon feature risk (highest):** data-bucket CRUD + per-response rules + latency must be proven in the 3.1 spike before other work depends on them. Fallback: generate one regular route per catalogue domain.
+2. **Mockoon determinism:** no seeded faker. Use a fixed catalogue, fixed latency, and rules keyed on `event_id`/attempt. Never use `faker`/`oneOf`.
+3. **Mockoon logs have no duration:** `timestampMs` only. Per-call duration is configured/client-measured; end-to-end latency is authoritative. Disclose.
+4. **Log volume:** 10k events × retries can produce large transaction logs. Page the admin API, cap response bodies, and ingest during the run.
+5. **Scenario switching:** Mockoon env changes require a restart. Exclude setup/restart from the measurement window; record restart time separately.
+6. **Port 5432 occupied:** host 5433 (decided).
+7. **n8n fairness:** Node + n8n DB overhead documented; fixed retry interval documented; pin image, never `latest`.
+8. **Worker interruption determinism:** container restart timing is racy. Receipts + redelivery make it measurable; record observed timing.
+9. **Verifier independence:** it may share the *world definition* (catalogue) with Mockoon, but never implementation code or success flags. Document the boundary.
+10. **DB uniqueness can mask bugs:** `sim.crm_audit_log` keeps duplicate-create attempts observable.
+11. **Cost model is illustrative:** never publish savings claims; label every dollar as modeled.
+12. **P99 sample gating:** n ≥ 1000; small profile must print `insufficient_sample`.
+13. **Docker image pulls:** pin `mockoon/cli:9.11.0` and n8n tag; record digests.
+14. **Attempt header spoofing:** it only selects fault responses; cost counts actual calls, so there is no cost advantage.
 
 ---
 
-## Target Reproduction Commands (to be made real by task 10.6)
+## Target Reproduction Commands (to be made real by task 10.5)
 
 ```bash
 make up                                              # start stack
@@ -575,4 +738,7 @@ make test                                            # unit + integration
 
 | Date | Change |
 |---|---|
-| 2026-12-03 | Initial plan derived from `prd,md` + master prompt; 63 tasks across 7 milestones; ambiguities resolved in Decisions table. |
+| 2026-12-03 | Initial plan derived from `PRD.md` + master prompt; 63 tasks; ambiguities resolved. |
+| 2026-12-03 | Task 0.1 completed (`66ba2f3`); plan review added (`docs/plan-review.md`) with 8 blocking + 9 high findings; decisions D21–D34 added; task count 65. |
+| 2026-12-03 | **Mockoon adopted** for enrichment simulation (pinned 9.11.0); CRM remains custom FastAPI + PostgreSQL; decisions D35–D39; tasks 3.1–3.6, 0.3, 7.1 revised. |
+| 2026-12-03 | Added `mockoon/README.md` boundary + determinism rules; updated `.env.example` service URLs and README layout. |
