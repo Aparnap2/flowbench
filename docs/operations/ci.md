@@ -37,6 +37,9 @@ passwords are generated per run and never appear in the workflow file.
 `--force` is passed, so it cannot accidentally change the local n8n role or add
 objects to the real n8n database.
 
+Action majors are kept current (`actions/checkout@v7`, `astral-sh/setup-uv@v10`,
+`actions/upload-artifact@v7`) so runners stay on supported Node versions.
+
 ## Artifacts
 
 Unit and integration jobs write JUnit XML to `reports/tmp/` and upload that
