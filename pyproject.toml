@@ -44,7 +44,7 @@ src = ["flowbench", "benchmark", "simulator", "implementations", "scripts", "tes
 extend-exclude = ["implementations/n8n"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "T20"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]

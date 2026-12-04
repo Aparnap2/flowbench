@@ -71,7 +71,7 @@ benchmark/            controller, workload generator, verifier, ledger, metrics,
 mockoon/              enrichment environments (per fault scenario) + domain catalogue
 simulator/            thin stateful CRM API + call logging
 implementations/      python/ and n8n/ implementations
-flowbench/            shared contract, config, database tooling, fault harness
+flowbench/            contract, config, database, logging, and fault tooling
 scripts/              migration and per-run reset CLIs
 db/migrations/        PostgreSQL schema migrations
 tests/                unit, integration, and end-to-end tests
@@ -83,6 +83,7 @@ reports/              generated JSON/Markdown reports (samples committed)
 - [`PRD.md`](./PRD.md) — product requirements
 - [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) — tasks, decisions, acceptance criteria
 - [`docs/operations/database.md`](./docs/operations/database.md) — schemas, roles, migrations, run reset
+- [`docs/operations/observability.md`](./docs/operations/observability.md) — JSON log schema, correlation IDs, redaction
 
 ## Data and security
 

@@ -15,6 +15,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from flowbench.console import out
 from flowbench.faults.docker import Docker
 from flowbench.faults.harness import ProbeHarness, StackConfig
 from flowbench.faults.model import FaultReport, Observation, summarise
@@ -56,7 +57,7 @@ def _print_observation(observation: Observation) -> None:
     side_effect = "-"
     if observation.side_effect_attempts is not None:
         side_effect = f"{observation.side_effect_attempts}x"
-    print(
+    out(
         f"  rep {observation.repetition}: execution={observation.execution_outcome}"
         f" status={observation.execution_status!r} business={observation.business_outcome}"
         f" side_effect={observation.side_effect_outcome}({side_effect})"
@@ -64,7 +65,7 @@ def _print_observation(observation: Observation) -> None:
     )
     if observation.notes:
         for note in observation.notes:
-            print(f"    note: {note}")
+            out(f"    note: {note}")
 
 
 def _run_one(
@@ -82,7 +83,7 @@ def _run_one(
     for repetition in range(1, repetitions + 1):
         reset_notes = harness.reset_between_runs()
         if reset_notes:
-            print(f"  reset: {'; '.join(reset_notes)}")
+            out(f"  reset: {'; '.join(reset_notes)}")
         observations.extend(run_scenario(harness, scenario, repetition, phase=phase))
 
     finished_at = datetime.now(UTC).isoformat()
@@ -95,10 +96,10 @@ def _run_one(
         stack=stack,
         observations=tuple(observations),
     )
-    print(f"{scenario}: {spec.injected}")
+    out(f"{scenario}: {spec.injected}")
     for observation in observations:
         _print_observation(observation)
-    print(f"  summary: {summarise(tuple(observations))}")
+    out(f"  summary: {summarise(tuple(observations))}")
     return report
 
 
@@ -117,8 +118,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "list":
         for name in scenario_names():
             spec = SCENARIOS[name]
-            print(f"{name}: {spec.injected}")
-            print(f"    {spec.description}")
+            out(f"{name}: {spec.injected}")
+            out(f"    {spec.description}")
         return 0
 
     if args.repetitions < 1:
@@ -149,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
         "reports": [report.to_dict() for report in reports],
     }
     output.write_text(json.dumps(payload, indent=2, default=str) + "\n", encoding="utf-8")
-    print(f"report written to {output}")
+    out(f"report written to {output}")
     return 0
 
 

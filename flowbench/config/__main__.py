@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from collections.abc import Sequence
 from dataclasses import asdict
 
@@ -17,6 +16,7 @@ from flowbench.config.loader import (
     load_real_world,
     validate_all,
 )
+from flowbench.console import err, out
 from flowbench.research.economics import EconomicsResult, evaluate_all
 
 
@@ -54,24 +54,24 @@ def _money(value: float | None) -> str:
 
 
 def _print_economics(results: list[EconomicsResult], meta: str) -> None:
-    print(f"Layer B estimates (USD, {meta}) — modelled, not measured.")
+    out(f"Layer B estimates (USD, {meta}) — modelled, not measured.")
     header = (
         f"{'scenario':<22} {'calls/evt':>9} {'billable':>9} {'api':>10} "
         f"{'infra':>9} {'seat':>8} {'total':>10} {'verified':>9} "
         f"{'$/verified':>12} {'queue s':>8}"
     )
-    print(header)
-    print("-" * len(header))
+    out(header)
+    out("-" * len(header))
     for row in results:
-        print(
+        out(
             f"{row.scenario_id:<22} {row.expected_calls_per_event:>9.4f} "
             f"{row.billable_calls:>9.1f} {_money(row.api_cost):>10} "
             f"{_money(row.infra_cost):>9} {_money(row.crm_seat_cost):>8} "
             f"{_money(row.total_cost):>10} {row.verified_outcomes:>9.0f} "
             f"{_money(row.cost_per_verified_outcome):>12} {row.queue_seconds:>8.1f}"
         )
-    print()
-    print("retry cost is a subset of api cost and is not added to the total.")
+    out()
+    out("retry cost is a subset of api cost and is not added to the total.")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -80,7 +80,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "validate":
             counts = validate_all()
-            print(
+            out(
                 "OK: "
                 f"{counts['profiles']} profiles, "
                 f"{counts['faults']} fault scenarios, "
@@ -92,7 +92,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "profiles":
             for profile in list_profiles():
                 aliases = f" (aliases: {', '.join(profile.aliases)})"
-                print(
+                out(
                     f"{profile.name}{aliases}: "
                     f"events={profile.workload.events} "
                     f"concurrency={profile.workload.concurrency} "
@@ -100,7 +100,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
         elif args.command == "faults":
             for fault in list_faults():
-                print(
+                out(
                     f"{fault.name}: target={fault.target} "
                     f"mockoon_env={fault.mockoon_env} "
                     f"verified={str(fault.verified_outcome).lower()}"
@@ -126,7 +126,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "fx": real_world.fx.model_dump(mode="json"),
                     "scenarios": [asdict(row) for row in results],
                 }
-                print(json.dumps(payload, indent=2, sort_keys=True))
+                out(json.dumps(payload, indent=2, sort_keys=True))
             else:
                 _print_economics(
                     results,
@@ -135,10 +135,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
         else:
             config = load_benchmark_config(args.profile, args.scenario)
-            print(json.dumps(config.model_dump(mode="json"), indent=2, sort_keys=True))
-            print(f"\nconfig_hash: {config_hash(config)}")
+            out(json.dumps(config.model_dump(mode="json"), indent=2, sort_keys=True))
+            out(f"\nconfig_hash: {config_hash(config)}")
     except ConfigError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        err(f"error: {exc}")
         return 1
 
     return 0

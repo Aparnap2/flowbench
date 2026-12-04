@@ -10,9 +10,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
+from flowbench.console import err, out
 from flowbench.db import (
     DatabaseEnvError,
     MigrationError,
@@ -52,14 +52,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.status:
             status = migration_status(dsn=args.dsn, migrations_dir=args.migrations_dir)
             for row in status.applied:
-                print(
+                out(
                     f"applied {row.version:04d}_{row.name} "
                     f"at {row.applied_at.isoformat()} by {row.applied_by}"
                 )
             for migration in status.pending:
-                print(f"pending {migration.label}")
+                out(f"pending {migration.label}")
             if not status.applied and not status.pending:
-                print("no migrations found")
+                out("no migrations found")
             return 0
 
         result = apply_migrations(
@@ -68,23 +68,20 @@ def main(argv: list[str] | None = None) -> int:
             provision=not args.no_provision_roles,
         )
     except (MigrationError, DatabaseEnvError) as exc:
-        print(f"migration error: {exc}", file=sys.stderr)
+        err(f"migration error: {exc}")
         return 1
 
     if result.applied:
         for migration in result.applied:
-            print(f"applied {migration.label}")
+            out(f"applied {migration.label}")
     else:
-        print("no pending migrations")
-    print(f"already applied: {result.already_applied}")
+        out("no pending migrations")
+    out(f"already applied: {result.already_applied}")
 
     if result.provisioned_roles:
-        print(f"provisioned logins: {', '.join(result.provisioned_roles)}")
+        out(f"provisioned logins: {', '.join(result.provisioned_roles)}")
     if result.missing_passwords:
-        print(
-            "not provisioned (missing password env): " + ", ".join(result.missing_passwords),
-            file=sys.stderr,
-        )
+        err("not provisioned (missing password env): " + ", ".join(result.missing_passwords))
     return 0
 
 

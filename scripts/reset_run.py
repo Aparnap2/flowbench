@@ -8,8 +8,8 @@ This is destructive by design and therefore requires ``--yes``. Use
 from __future__ import annotations
 
 import argparse
-import sys
 
+from flowbench.console import err, out
 from flowbench.db import DatabaseEnvError, reset_run
 from flowbench.db.reset import ResetError, summarise
 
@@ -30,20 +30,17 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if not args.dry_run and not args.yes:
-        print(
-            "refusing to delete without --yes; run with --dry-run to inspect first",
-            file=sys.stderr,
-        )
+        err("refusing to delete without --yes; run with --dry-run to inspect first")
         return 2
 
     try:
         counts = reset_run(args.run_id, dsn=args.dsn, dry_run=args.dry_run)
     except (ResetError, DatabaseEnvError) as exc:
-        print(f"reset error: {exc}", file=sys.stderr)
+        err(f"reset error: {exc}")
         return 1
 
     prefix = "would remove" if args.dry_run else "removed"
-    print(f"{prefix} for run {args.run_id!r}: {summarise(counts)}")
+    out(f"{prefix} for run {args.run_id!r}: {summarise(counts)}")
     return 0
 
 

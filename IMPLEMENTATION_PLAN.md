@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 5 |
+| Completed | 6 |
 | In progress | 0 |
-| Remaining | 61 |
+| Remaining | 60 |
 | Current milestone | **M0 — Foundation** |
-| Next task | **0.5 Structured logging & correlation IDs** |
-| Last commit | task 0.4 — database schemas, roles & migrations |
+| Next task | **0.6 License & repository hygiene** |
+| Last commit | task 0.5 — structured logging & correlation IDs |
 
 Milestones:
 
@@ -123,6 +123,10 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D62 | Verifier writes nothing | The verifier role has `SELECT` only on `bench` + `sim`. The controller persists the verdict into `bench.verification_results`. | Independence is about reading authoritative state, not about owning the evidence table. |
 | D63 | Reset is explicit and per-run | Reset deletes rows for one `run_id` in one transaction, requires `--yes`, and supports `--dry-run`. It never drops tables or touches another run. | Clean repetitions without a destructive global reset or cross-run contamination. |
 | D64 | Logical run isolation, not RLS | Isolation uses `run_id`-scoped primary keys plus role grants. Row-level security is deferred until a same-schema multi-tenant requirement exists. | RLS now would add policy complexity without removing a current threat; the role boundary is the primary control. |
+| D65 | Stable log schema | Every JSON record carries `timestamp`, `level`, `event`, `component`; correlation fields are present as `null` when absent. Timestamps are ISO 8601 UTC, durations are `duration_ms`. | A report parser never has to special-case a component or guess a missing key. |
+| D66 | Correlation minted once | A correlation ID is reused from `X-FlowBench-Correlation-Id` when present, otherwise derived as `<run_id>:<event_id>`, otherwise minted randomly. Downstream services only propagate it. | A restarted or retrying worker recomputes the same ID from the durable pair, so one event stays traceable across components and attempts. |
+| D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
+| D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
 | D41 | Cost provenance | Every Layer A price requires `kind` (published / calculated / estimated / not_applicable), source, currency, and units; unknown fees are `not_applicable`, not invented. | Prevents "0.001 because it looks plausible". |
 | D42 | Failure economics | Layer B models retry amplification (geometric series) and rate-limit queueing from published limits; retry cost stays a subset of API cost. | Failures and throttling change cost and latency; both must be visible. |
@@ -414,9 +418,21 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: INTEGRATION.
   - Depends: 0.3.
 
-- [ ] **0.5 Structured logging & correlation IDs**
-  - Scope: shared JSON logger (run_id, execution_id, event_id, implementation, attempt, scenario, outcome, duration); middleware pattern; no bare `print`.
-  - Acceptance: log lines parse as JSON and carry all required fields; lint forbids `print(`.
+- [x] **0.5 Structured logging & correlation IDs** — ✅ DONE
+  - Scope: shared JSON logger (run_id, execution_id, event_id, implementation,
+    attempt, scenario, outcome, duration); middleware pattern; no bare `print`.
+  - Delivered: `flowbench/logging/` (`context`, `config`, `middleware`,
+    `redaction`); `flowbench/console.py`; `docs/operations/observability.md`;
+    `tests/test_logging.py`.
+  - Evidence (2026-12-04): **16 unit tests green**. Records parse as JSON and
+    carry the base fields plus every correlation field (null when absent).
+    Timestamps are UTC. An inbound correlation ID is reused; a missing one is
+    derived as `<run_id>:<event_id>`; a redelivery after a simulated worker
+    restart recomputes the same value. Credentials, DSN passwords, bearer
+    tokens, and lead PII are redacted recursively. One event was traced across
+    controller → Python → CRM component loggers (in-process simulation of the
+    propagation contract) with a single correlation ID and distinct components. Ruff `T20` is enabled and the source tree contains no
+    bare `print(`.
   - Test phase: UNIT.
   - Depends: 0.1.
 
@@ -836,3 +852,4 @@ make test                                            # unit + integration
 | 2026-12-03 | Froze the queue-mode capability matrix (D53–D55): durable dispatch is not durable completion; native n8n is the baseline and compensators are a separate experiment; every fault records execution + business + operational outcomes. Reworded the recovery interval as a check, not a retry. |
 | 2026-12-04 | Task 0.3b completed: four native-baseline fault probes. Worker kill and Redis outage both end `crashed` with **0 retries**; a crash after the durable write leaves the write intact (`exactly_once`) while the execution is `crashed`; main kill mid-intake lost **0 acknowledged** deliveries and produced **0 duplicates**. Redis is a hard dependency: intake fails closed and the app tier restarts. Business outcome stays `not_measured`. |
 | 2026-12-04 | Task 0.4 completed: three schemas (`bench`/`sim`/`app`), four least-privilege roles, and five checksummed migrations. Real-role connections prove app cannot read/write CRM, verifier is read-only, and n8n cannot connect to the benchmark database. Roles are NOLOGIN in SQL and activated from `.env`; no credential literal is committed. Per-run reset removes only the target `run_id`. 12 integration tests green on PostgreSQL 17.12; n8n data unaffected. |
+| 2026-12-04 | Task 0.5 completed: structured JSON logging and correlation IDs. One ID is minted at ingress (reused if supplied, else derived as `<run_id>:<event_id>`) and only propagated; a simulated worker restart recomputed the same ID. Every line carries the base + correlation schema with UTC timestamps. Recursive redaction covers credentials, DSN passwords, bearer tokens, and lead PII. Ruff `T20` now forbids bare `print(`; CLI output uses `console.out/err`. 16 unit tests green. |
