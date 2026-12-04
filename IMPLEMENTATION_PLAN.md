@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 6 |
+| Completed | 7 |
 | In progress | 0 |
-| Remaining | 60 |
+| Remaining | 59 |
 | Current milestone | **M0 — Foundation** |
-| Next task | **0.6 License & repository hygiene** |
-| Last commit | task 0.5 — structured logging & correlation IDs |
+| Next task | **1.1 Lead event contract & validation** (0.6 license/hygiene remains open) |
+| Last commit | task 0.7 — CI pipeline |
 
 Milestones:
 
@@ -126,6 +126,8 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D65 | Stable log schema | Every JSON record carries `timestamp`, `level`, `event`, `component`; correlation fields are present as `null` when absent. Timestamps are ISO 8601 UTC, durations are `duration_ms`. | A report parser never has to special-case a component or guess a missing key. |
 | D66 | Correlation minted once | A correlation ID is reused from `X-FlowBench-Correlation-Id` when present, otherwise derived as `<run_id>:<event_id>`, otherwise minted randomly. Downstream services only propagate it. | A restarted or retrying worker recomputes the same ID from the durable pair, so one event stays traceable across components and attempts. |
 | D69 | Receipt preserves the explicit ID | `app.ingest_receipts.correlation_id` is NOT NULL and stores the accepted ID verbatim. Redelivery rebuilds context with `from_receipt()`; derivation is only a fallback for legacy rows. | Reusing an inbound ID only in memory loses it on a crash. Persisting it keeps an explicit trace across worker restarts instead of silently switching to the derived value. |
+| D70 | Four required CI checks | `lint`, `typecheck`, `unit`, and `integration` run as separate jobs; integration needs the first three. Integration uses a `postgres:17` service and the real migrations, not a schema dump. | Regressions in contracts, schemas, and role boundaries fail automatically before they spread across components. |
+| D71 | CI credentials are per-run | The ephemeral Postgres service uses a fixed throwaway admin password; every application-role and n8n password is generated with `openssl rand` into `$GITHUB_ENV`. No `secrets.` reference and no committed role password. | CI needs no repository secrets, and a leaked workflow file grants nothing against a real environment. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -446,9 +448,18 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: DOCS.
   - Depends: 0.1.
 
-- [ ] **0.7 CI pipeline**
-  - Scope: `.github/workflows/ci.yml` — lint, typecheck, unit tests; integration job with Postgres service; no secrets; artifacts on failure.
-  - Acceptance: workflow is valid; local equivalent `make lint typecheck test-unit` passes; integration job documented.
+- [x] **0.7 CI pipeline** — ✅ DONE
+  - Scope: `.github/workflows/ci.yml` — lint, typecheck, unit tests; integration
+    job with Postgres service; no secrets; artifacts on failure.
+  - Delivered: `.github/workflows/ci.yml` (four jobs), `scripts/ci_bootstrap_postgres.py`,
+    `tests/test_ci_workflow.py`, `docs/operations/ci.md`, `make ci`.
+  - Evidence (2026-12-04): workflow parses and the structural tests assert the
+    four jobs, pull-request/main triggers, `make lint` / `make typecheck` /
+    unit pytest, PostgreSQL 17 service, migration + bootstrap steps, JUnit
+    upload on failure, and **no `secrets.` reference**. `make ci` passes locally
+    (lint + mypy + unit). The CI bootstrap script was exercised against a
+    throwaway role/database and cleaned up; the guard refuses to run outside CI
+    without `--force`, so the real n8n role is untouched.
   - Test phase: CI.
   - Depends: 0.5.
 
@@ -858,3 +869,4 @@ make test                                            # unit + integration
 | 2026-12-04 | Task 0.4 completed: three schemas (`bench`/`sim`/`app`), four least-privilege roles, and five checksummed migrations. Real-role connections prove app cannot read/write CRM, verifier is read-only, and n8n cannot connect to the benchmark database. Roles are NOLOGIN in SQL and activated from `.env`; no credential literal is committed. Per-run reset removes only the target `run_id`. 12 integration tests green on PostgreSQL 17.12; n8n data unaffected. |
 | 2026-12-04 | Task 0.5 completed: structured JSON logging and correlation IDs. One ID is minted at ingress (reused if supplied, else derived as `<run_id>:<event_id>`) and only propagated; a simulated worker restart recomputed the same ID. Every line carries the base + correlation schema with UTC timestamps. Recursive redaction covers credentials, DSN passwords, bearer tokens, and lead PII. Ruff `T20` now forbids bare `print(`; CLI output uses `console.out/err`. 16 unit tests green. |
 | 2026-12-04 | Task 0.5a completed: durable explicit correlation IDs. Migration `0006` adds `app.ingest_receipts.correlation_id` (backfilled, NOT NULL, indexed) because reusing an inbound ID only in memory loses it on a worker crash. Redelivery rebuilds with `from_receipt()`, which reuses the stored value verbatim; derivation is only a legacy fallback. The exact ingress → persist → crash → redeliver sequence is covered by a real PostgreSQL test using `flowbench_app` to write and `flowbench_controller` to read. 18 unit + 14 integration tests green; n8n data unchanged. |
+| 2026-12-04 | Task 0.7 completed: four-job GitHub Actions pipeline. Lint, strict mypy, unit tests, and a PostgreSQL 17 integration job that bootstraps the CI-only n8n database, applies the real migrations, and runs real-role tests. No repository secrets: application-role passwords are generated per run; the bootstrap script refuses to run outside CI without `--force`. JUnit artifacts upload on failure. Structural workflow tests guard triggers, jobs, commands, and the no-secrets rule. `make ci` is the local equivalent. |

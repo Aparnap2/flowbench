@@ -52,9 +52,7 @@ enrichment/CRM services, the same business rules, and the same fault scenarios.
 make env          # creates .env and fills every secret without printing it
 make install
 make hooks
-make lint
-make typecheck
-make test-unit
+make ci           # lint + typecheck + unit tests
 make up           # PostgreSQL, Redis, n8n main + worker
 make migrate      # schemas, roles, and grants
 ```
@@ -84,6 +82,7 @@ reports/              generated JSON/Markdown reports (samples committed)
 - [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) — tasks, decisions, acceptance criteria
 - [`docs/operations/database.md`](./docs/operations/database.md) — schemas, roles, migrations, run reset
 - [`docs/operations/observability.md`](./docs/operations/observability.md) — JSON log schema, correlation IDs, redaction
+- [`docs/operations/ci.md`](./docs/operations/ci.md) — CI jobs, local parity, required checks
 
 ## Data and security
 

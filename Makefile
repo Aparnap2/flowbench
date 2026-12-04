@@ -3,7 +3,7 @@ SHELL := /bin/bash
 
 COMPOSE := docker compose
 
-.PHONY: help install hooks format lint typecheck test test-unit test-integration e2e up down logs bench migrate reset-run clean env
+.PHONY: help install hooks format lint typecheck ci test test-unit test-integration e2e up down logs bench migrate reset-run clean env
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -26,6 +26,8 @@ lint: ## Lint and check formatting
 
 typecheck: ## Run static type checking
 	uv run mypy
+
+ci: lint typecheck test-unit ## Run the local CI gate sequence
 
 test-unit: ## Run unit tests (no containers)
 	uv run pytest -m "not integration and not e2e"
