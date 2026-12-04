@@ -1,0 +1,371 @@
+{
+  "generated_at": "2026-12-04T04:45:04.274157+00:00",
+  "kind": "queue-mode fault mechanism probes",
+  "scope": "Mechanism probes against the native n8n 3.4.3 queue deployment. Each scenario was run in its own invocation against the same Compose stack. These are not benchmark workload runs and carry no cost figures.",
+  "business_outcome_note": "business outcome is not_measured for every observation: the CRM simulator (task 3.2) and the independent verifier (task 4.1) do not exist yet. A crashed execution may still have produced the intended business state, and a successful execution may not have. The sink is a stand-in, not the CRM contract.",
+  "definitions": {
+    "execution_outcome": "what n8n reports: success | failed | crashed | canceled | pending | unresolved",
+    "business_outcome": "independent CRM state; always not_measured in this file",
+    "side_effect_outcome": "durable probe write: absent | exactly_once | duplicated | not_measured",
+    "recovery_seconds": "fault injection to terminal execution state (includes remaining probe hold time)",
+    "queue_settle_seconds": "fault injection until bull:jobs wait+active both reach zero",
+    "retry_attempts": "extra executions created for the same injected event; 0 means n8n did not re-run it"
+  },
+  "environment": {
+    "flowbench-postgres": "postgres:17-alpine",
+    "flowbench-redis": "redis:7-alpine",
+    "flowbench-n8n-main": "n8nio/n8n:3.4.3",
+    "flowbench-n8n-worker": "n8nio/n8n:3.4.3"
+  },
+  "reports": [
+    {
+      "scenario": "worker-interruption",
+      "injected": "SIGKILL the n8n worker during an active execution",
+      "description": "A Code-node hold keeps the execution in flight; the worker is killed before any external write. Measures queue state, execution state and whether n8n ever re-runs the job.",
+      "started_at": "2026-12-04T04:42:01.611569+00:00",
+      "finished_at": "2026-12-04T04:44:57.167930+00:00",
+      "stack": {
+        "flowbench-postgres": "postgres:17-alpine",
+        "flowbench-redis": "redis:7-alpine",
+        "flowbench-n8n-main": "n8nio/n8n:3.4.3",
+        "flowbench-n8n-worker": "n8nio/n8n:3.4.3"
+      },
+      "observations": [
+        {
+          "scenario": "worker-interruption",
+          "repetition": 1,
+          "event_id": "6bc69dbd-4814-440f-8f89-6e9f35f27985",
+          "execution_id": 176,
+          "execution_status": "crashed",
+          "execution_outcome": "crashed",
+          "business_outcome": "not_measured",
+          "side_effect_attempts": null,
+          "side_effect_outcome": "not_measured",
+          "queue_during": {
+            "wait": 0,
+            "active": 1,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "queue_after": {
+            "wait": 0,
+            "active": 0,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "recovery_seconds": 21.912,
+          "retry_attempts": 0,
+          "intervention_required": false,
+          "metrics": {
+            "delivery_status": 200,
+            "status_after_kill": "running",
+            "worker_state_after_kill": "exited",
+            "side_effect_attempts_at_kill": null,
+            "executions_created": 1,
+            "queue_wait_at_kill": 0,
+            "queue_active_at_kill": 1,
+            "queue_active_at_terminal": 1,
+            "queue_settle_seconds": 79.7
+          },
+          "notes": []
+        },
+        {
+          "scenario": "worker-interruption",
+          "repetition": 2,
+          "event_id": "96364465-9ec3-47c7-a9b1-311ac02c7f02",
+          "execution_id": 177,
+          "execution_status": "crashed",
+          "execution_outcome": "crashed",
+          "business_outcome": "not_measured",
+          "side_effect_attempts": null,
+          "side_effect_outcome": "not_measured",
+          "queue_during": {
+            "wait": 0,
+            "active": 1,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "queue_after": {
+            "wait": 0,
+            "active": 0,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "recovery_seconds": 21.866,
+          "retry_attempts": 0,
+          "intervention_required": false,
+          "metrics": {
+            "delivery_status": 200,
+            "status_after_kill": "running",
+            "worker_state_after_kill": "exited",
+            "side_effect_attempts_at_kill": null,
+            "executions_created": 1,
+            "queue_wait_at_kill": 0,
+            "queue_active_at_kill": 1,
+            "queue_active_at_terminal": 1,
+            "queue_settle_seconds": 79.6
+          },
+          "notes": []
+        }
+      ],
+      "duration_seconds": 175.556
+    },
+    {
+      "scenario": "crash-after-crm-write",
+      "injected": "SIGKILL the worker after the durable write, before completion",
+      "description": "The probe commits a row to a durable sink and then holds. The worker is killed only after the row is visible. Measures duplicate writes and whether the side effect survives a crashed execution. The sink stands in for the CRM until the CRM simulator exists.",
+      "started_at": "2026-12-04T04:30:09.075222+00:00",
+      "finished_at": "2026-12-04T04:32:37.305117+00:00",
+      "stack": {
+        "flowbench-postgres": "postgres:17-alpine",
+        "flowbench-redis": "redis:7-alpine",
+        "flowbench-n8n-main": "n8nio/n8n:3.4.3",
+        "flowbench-n8n-worker": "n8nio/n8n:3.4.3"
+      },
+      "observations": [
+        {
+          "scenario": "crash-after-crm-write",
+          "repetition": 1,
+          "event_id": "d8b6288b-0ed6-45d4-8d6b-2ba77f3dd0fd",
+          "execution_id": 29,
+          "execution_status": "crashed",
+          "execution_outcome": "crashed",
+          "business_outcome": "not_measured",
+          "side_effect_attempts": 1,
+          "side_effect_outcome": "exactly_once",
+          "queue_during": {
+            "wait": 0,
+            "active": 1,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "queue_after": {
+            "wait": 0,
+            "active": 0,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "recovery_seconds": 21.851,
+          "retry_attempts": 0,
+          "intervention_required": false,
+          "metrics": {
+            "delivery_status": 200,
+            "status_after_kill": "running",
+            "worker_state_after_kill": "exited",
+            "side_effect_attempts_at_kill": 1,
+            "executions_created": 1,
+            "queue_wait_at_kill": 0,
+            "queue_active_at_kill": 1,
+            "queue_active_at_terminal": 1,
+            "queue_settle_seconds": 111.4
+          },
+          "notes": []
+        }
+      ],
+      "duration_seconds": 148.23
+    },
+    {
+      "scenario": "main-interruption",
+      "injected": "SIGKILL the n8n main process while webhook requests are in flight",
+      "description": "A burst of webhook deliveries races a main kill. Measures accepted requests, executions created, side effects committed and the gap between acknowledgement and delivery.",
+      "started_at": "2026-12-04T04:37:14.955796+00:00",
+      "finished_at": "2026-12-04T04:39:12.377415+00:00",
+      "stack": {
+        "flowbench-postgres": "postgres:17-alpine",
+        "flowbench-redis": "redis:7-alpine",
+        "flowbench-n8n-main": "n8nio/n8n:3.4.3",
+        "flowbench-n8n-worker": "n8nio/n8n:3.4.3"
+      },
+      "observations": [
+        {
+          "scenario": "main-interruption",
+          "repetition": 1,
+          "event_id": "burst-100-e526c15a",
+          "execution_id": null,
+          "execution_status": "group:34:success=34",
+          "execution_outcome": "success",
+          "business_outcome": "not_measured",
+          "side_effect_attempts": 1,
+          "side_effect_outcome": "exactly_once",
+          "queue_during": {
+            "wait": 22,
+            "active": 5,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "queue_after": {
+            "wait": 0,
+            "active": 0,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "recovery_seconds": null,
+          "retry_attempts": null,
+          "intervention_required": false,
+          "metrics": {
+            "burst_size": 100,
+            "acknowledged": 34,
+            "connection_failures": 66,
+            "non_2xx": 0,
+            "executions_created": 34,
+            "executions_before_kill": 31,
+            "side_effects_committed": 34,
+            "duplicate_side_effects": 0,
+            "lost_acknowledgements": 0,
+            "delivered_without_ack": 0,
+            "main_state_after_kill": "exited"
+          },
+          "notes": []
+        },
+        {
+          "scenario": "main-interruption",
+          "repetition": 2,
+          "event_id": "burst-100-4313e313",
+          "execution_id": null,
+          "execution_status": "group:46:crashed=1,success=45",
+          "execution_outcome": "crashed",
+          "business_outcome": "not_measured",
+          "side_effect_attempts": 1,
+          "side_effect_outcome": "exactly_once",
+          "queue_during": {
+            "wait": 24,
+            "active": 5,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "queue_after": {
+            "wait": 0,
+            "active": 0,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "recovery_seconds": null,
+          "retry_attempts": null,
+          "intervention_required": false,
+          "metrics": {
+            "burst_size": 100,
+            "acknowledged": 45,
+            "connection_failures": 55,
+            "non_2xx": 0,
+            "executions_created": 46,
+            "executions_before_kill": 34,
+            "side_effects_committed": 45,
+            "duplicate_side_effects": 0,
+            "lost_acknowledgements": 0,
+            "delivered_without_ack": 0,
+            "main_state_after_kill": "exited"
+          },
+          "notes": []
+        }
+      ],
+      "duration_seconds": 117.422
+    },
+    {
+      "scenario": "redis-interruption",
+      "injected": "SIGKILL Redis during enqueue and during execution",
+      "description": "Two sub-probes: killing Redis before a webhook is accepted, and killing it while an execution holds a worker slot. Measures lost enqueues, execution state and the AOF persistence window.",
+      "started_at": "2026-12-04T04:39:23.644715+00:00",
+      "finished_at": "2026-12-04T04:41:18.079580+00:00",
+      "stack": {
+        "flowbench-postgres": "postgres:17-alpine",
+        "flowbench-redis": "redis:7-alpine",
+        "flowbench-n8n-main": "n8nio/n8n:3.4.3",
+        "flowbench-n8n-worker": "n8nio/n8n:3.4.3"
+      },
+      "observations": [
+        {
+          "scenario": "redis-interruption",
+          "repetition": 1,
+          "event_id": "a3b70e83-f94e-4d15-bd1d-aa6a92ec6110",
+          "execution_id": null,
+          "execution_status": null,
+          "execution_outcome": "unresolved",
+          "business_outcome": "not_measured",
+          "side_effect_attempts": 0,
+          "side_effect_outcome": "absent",
+          "queue_during": {
+            "wait": 0,
+            "active": 0,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "queue_after": {
+            "wait": 0,
+            "active": 0,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "recovery_seconds": null,
+          "retry_attempts": null,
+          "intervention_required": false,
+          "metrics": {
+            "phase": "enqueue",
+            "delivery_status": null,
+            "delivery_error": "RemoteProtocolError",
+            "redis_state_after_kill": "exited",
+            "main_restarts_caused": 1,
+            "worker_restarts_caused": 1,
+            "executions_created": 0
+          },
+          "notes": [
+            "webhook not acknowledged while Redis was down: None",
+            "no side effect: the event was not processed"
+          ]
+        },
+        {
+          "scenario": "redis-interruption",
+          "repetition": 1,
+          "event_id": "8a8114c5-b769-4e73-9dfe-1786087b2967",
+          "execution_id": 175,
+          "execution_status": "crashed",
+          "execution_outcome": "crashed",
+          "business_outcome": "not_measured",
+          "side_effect_attempts": null,
+          "side_effect_outcome": "not_measured",
+          "queue_during": {
+            "wait": 0,
+            "active": 1,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "queue_after": {
+            "wait": 0,
+            "active": 0,
+            "failed": 0,
+            "completed": 0,
+            "delayed": 0
+          },
+          "recovery_seconds": 32.817,
+          "retry_attempts": 0,
+          "intervention_required": false,
+          "metrics": {
+            "phase": "execution",
+            "outage_seconds": 15.0,
+            "delivery_status": 200,
+            "status_during_outage": "running",
+            "queue_active_at_terminal": 1,
+            "queue_settle_seconds": 63.2,
+            "main_restarts_caused": 1,
+            "worker_restarts_caused": 1,
+            "executions_created": 1
+          },
+          "notes": []
+        }
+      ],
+      "duration_seconds": 114.435
+    }
+  ]
+}

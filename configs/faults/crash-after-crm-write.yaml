@@ -1,0 +1,11 @@
+# The worker is killed after the CRM write commits but before n8n records
+# completion. The write must survive and must not become two business records.
+version: 1
+name: crash-after-crm-write
+target: implementation
+mockoon_env: none
+expected_behavior: "The committed CRM write survives, and a replay collapses to one record for the same business key."
+verified_outcome: true
+parameters:
+  kill_after_write: true
+  hold_seconds: 20

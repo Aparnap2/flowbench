@@ -124,6 +124,20 @@ def test_fault_matrix_matches_the_frozen_registry() -> None:
         assert fault.mockoon_env
 
 
+def test_async_interruption_faults_are_registered_as_implementation_faults() -> None:
+    faults = {fault.name: fault for fault in list_faults()}
+    for name in (
+        "worker-interruption",
+        "main-interruption",
+        "crash-after-crm-write",
+        "redis-interruption",
+    ):
+        fault = faults[name]
+        assert fault.target == "implementation"
+        assert fault.verified_outcome is True
+        assert fault.parameters
+
+
 def test_fault_parameter_types_are_enforced() -> None:
     raw = _read_yaml(CONFIG_DIR / "faults" / "rate-limit.yaml")
     raw["parameters"]["failure_status"] = "500"
@@ -277,7 +291,7 @@ def test_cli_validate_reports_all_artifacts(capsys: pytest.CaptureFixture[str]) 
     assert main(["validate"]) == 0
     output = capsys.readouterr().out
     assert output.startswith("OK: 3 profiles")
-    assert "9 fault scenarios" in output
+    assert f"{len(FAULT_SPEC)} fault scenarios" in output
     assert "researched prices" in output
 
 

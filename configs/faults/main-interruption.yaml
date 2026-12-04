@@ -1,0 +1,12 @@
+# The main process is killed while webhook requests are being accepted.
+# Accepted events must still reach a verified outcome; requests that were not
+# accepted must fail visibly rather than disappear.
+version: 1
+name: main-interruption
+target: implementation
+mockoon_env: none
+expected_behavior: "Every acknowledged delivery reaches a verified outcome; an unacknowledged delivery fails visibly and is retried by the controller."
+verified_outcome: true
+parameters:
+  kill_after_ms: 200
+  events_in_flight: 100

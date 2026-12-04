@@ -1,0 +1,12 @@
+# Redis is killed during enqueue and during execution. A queued event must not
+# be lost silently: it is either processed after recovery or the failure is
+# visible to the caller.
+version: 1
+name: redis-interruption
+target: implementation
+mockoon_env: none
+expected_behavior: "No committed event is lost silently; recovery reprocesses it or the caller sees the failure and retries."
+verified_outcome: true
+parameters:
+  hard_kill: true
+  hold_seconds: 20

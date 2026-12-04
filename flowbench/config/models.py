@@ -241,6 +241,27 @@ FAULT_SPEC: Final[dict[str, _FaultSpec]] = {
         frozenset({"always_fail", "failure_status"}),
         frozenset(),
     ),
+    "main-interruption": _FaultSpec(
+        "implementation",
+        "none",
+        True,
+        frozenset({"kill_after_ms", "events_in_flight"}),
+        frozenset(),
+    ),
+    "crash-after-crm-write": _FaultSpec(
+        "implementation",
+        "none",
+        True,
+        frozenset({"kill_after_write", "hold_seconds"}),
+        frozenset(),
+    ),
+    "redis-interruption": _FaultSpec(
+        "implementation",
+        "none",
+        True,
+        frozenset({"hard_kill", "hold_seconds"}),
+        frozenset(),
+    ),
 }
 
 
@@ -279,6 +300,11 @@ _PARAM_RULES: Final[dict[str, tuple[Callable[[ParamValue], bool], str]]] = {
     "redelivery_budget": (_non_negative_int, "a non-negative integer"),
     "invalid_json": (_is_bool, "a boolean"),
     "always_fail": (_is_bool, "a boolean"),
+    "kill_after_ms": (_positive_int, "a positive integer"),
+    "events_in_flight": (_positive_int, "a positive integer"),
+    "kill_after_write": (_is_bool, "a boolean"),
+    "hold_seconds": (_positive_int, "a positive integer"),
+    "hard_kill": (_is_bool, "a boolean"),
 }
 
 

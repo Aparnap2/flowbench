@@ -18,13 +18,13 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 
 | Metric | Value |
 |---|---|
-| Total tasks | 65 |
-| Completed | 3 |
+| Total tasks | 66 |
+| Completed | 4 |
 | In progress | 0 |
 | Remaining | 62 |
 | Current milestone | **M0 — Foundation** |
 | Next task | **0.4 Database schema, roles & migrations** |
-| Last commit | task 0.3 — queue-mode Compose topology, proven |
+| Last commit | task 0.3b — queue-mode fault matrix (mechanism probes) |
 
 Milestones:
 
@@ -114,6 +114,9 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D53 | Durable dispatch ≠ durable completion | Reports separate whether an event was **dispatched** (accepted, queued, eventually handed to a worker) from whether it reached a **verified business outcome**. n8n has the former; it does not have the latter. | This distinction is the benchmark's central claim, and the kill probe proved the two differ. |
 | D54 | Native baseline preserved | Implementation A is unmodified n8n queue mode. Any compensating recovery mechanism is a separate labelled experiment (A native, B native + compensator, C Python), never a silent replacement for A. | Adding a compensator would hide the engine's native guarantees and flatter n8n. |
 | D55 | Three outcomes per fault | Every fault run records **execution outcome** (success / crashed / failed / pending), **business outcome** (independently verified CRM state), and **operational outcome** (recovery time, intervention, retry attempts, extra cost). Missing dimensions are reported as `not_measured`, never inferred. | A crashed execution may already have produced the correct CRM row, and a successful execution may not have; execution status alone is not the result. |
+| D56 | Mechanism probes precede benchmark faults | The four queue faults are first measured with tiny probe workflows and a durable sink; business outcome stays `not_measured` until the CRM simulator (3.2) and verifier (4.1) exist. The sink is never reported as a CRM result. | Measuring engine mechanics before the business contract keeps the two claims separable. |
+| D57 | Redis is a hard dependency | With Redis down, n8n intake fails closed (`RemoteProtocolError`) and main + worker exit after ~12 s, restarted by policy. Short outages (3 s) are ridden out. Reported as "no silent loss, full app-tier restart", never as "queue pause". | The cost and recovery model changes completely if Redis loss is priced as a cache blip. |
+| D58 | Sample queue state after settle | A killed worker's Bull `active` entry persists for the lock lease plus stalled check (~80–110 s). Queue length is read after `wait` and `active` reach zero, and time-to-settle is recorded. | Sampling at terminal state reports a temporary lock as a permanent leak. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
 | D41 | Cost provenance | Every Layer A price requires `kind` (published / calculated / estimated / not_applicable), source, currency, and units; unknown fees are `not_applicable`, not invented. | Prevents "0.001 because it looks plausible". |
 | D42 | Failure economics | Layer B models retry amplification (geometric series) and rate-limit queueing from published limits; retry cost stays a subset of API cost. | Failures and throttling change cost and latency; both must be visible. |
@@ -362,6 +365,28 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
     `scaling.service.js`). Recorded as D47/D51, not smoothed over.
   - Test phase: INTEGRATION.
   - Depends: 0.2.
+
+- [x] **0.3b Queue-mode fault matrix (native baseline)** — ✅ DONE
+  - Scope: four mechanism probes against unmodified n8n queue mode — worker
+    interruption, main interruption, crash after durable write, Redis
+    interruption — recording execution, business and operational outcomes.
+  - Delivered: `flowbench/faults/` (`model`, `docker`, `workflows`, `harness`,
+    `scenarios`, CLI), four probe workflows, `probe.side_effect_attempt` sink,
+    unit tests for outcome classification, and
+    `docs/operations/fault-matrix.md`.
+  - Evidence (`reports/samples/queue-fault-matrix-2026-12-04.json`): worker
+    kill → `crashed`, 0 retries, 2/2 runs; crash after write → `crashed` with
+    the write surviving exactly once; main kill mid-intake → 34/100 and 45/100
+    acknowledged, 0 acknowledged deliveries lost, 0 duplicates; Redis down →
+    intake fails closed (`RemoteProtocolError`) and main + worker restart.
+  - Findings: execution status is not the business result; Redis is a hard
+    dependency, not a cache; a killed worker's Bull `active` entry survives
+    ~80–110 s (lock lease + stalled check), so queue length must be sampled
+    after settle.
+  - **Business outcome is `not_measured` for every observation** (D56). The
+    probe sink is not the CRM contract.
+  - Test phase: INTEGRATION.
+  - Depends: 0.3.
 
 - [ ] **0.4 Database schema, roles & migrations**
   - Scope: numbered SQL migrations; `scripts/migrate.py`; schemas `bench`/`sim`/`app`; roles + grants; all tables from Data Model; `UNIQUE(run_id, business_key)`, `UNIQUE(run_id, event_id)`; privilege tests.
@@ -789,3 +814,4 @@ make test                                            # unit + integration
 | 2026-12-03 | Adopted n8n **queue mode** for implementation A (D44–D50). Added benchmark-owned `postgres:17-alpine` + `redis:7-alpine` (loopback 5433/6380, capped, named volumes, healthchecks) and pinned the queue contract in `docs/operations/n8n-queue-mode.md`. Verified n8n defaults: lock 60 s, renew 10 s, stalled 30 s, recovery **180 min**; recovery lowered to 1 min. Running hand-started n8n must be recreated — it is SQLite + regular mode and cannot switch in place. |
 | 2026-12-03 | Task 0.3 completed: n8n 3.4.3 main + worker in queue mode against dedicated Postgres DB, Redis Bull queue, pinned lock/renew/stalled/recovery timings. Proved queue routing by stopping the worker (execution stayed `new` in `bull:jobs:wait`) and by surviving a main restart. Kill probe disproved the assumption that stalled jobs are reprocessed: `maxStalledCount: 0` is hardcoded, so a crashed execution is never retried. |
 | 2026-12-03 | Froze the queue-mode capability matrix (D53–D55): durable dispatch is not durable completion; native n8n is the baseline and compensators are a separate experiment; every fault records execution + business + operational outcomes. Reworded the recovery interval as a check, not a retry. |
+| 2026-12-04 | Task 0.3b completed: four native-baseline fault probes. Worker kill and Redis outage both end `crashed` with **0 retries**; a crash after the durable write leaves the write intact (`exactly_once`) while the execution is `crashed`; main kill mid-intake lost **0 acknowledged** deliveries and produced **0 duplicates**. Redis is a hard dependency: intake fails closed and the app tier restarts. Business outcome stays `not_measured`. |

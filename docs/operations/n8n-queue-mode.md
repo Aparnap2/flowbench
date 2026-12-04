@@ -25,6 +25,12 @@ one without a new experiment.
 | Active execution recovery | **Execution marked `crashed`** |
 | Automatic stalled-job retry | **Not provided in observed configuration** (`maxStalledCount: 0`) |
 | Exactly-once external side effects | **Not guaranteed** |
+| Intake while Redis is down | **Fails closed** (`RemoteProtocolError`; no execution, no silent accept) |
+| App tier during a Redis outage | **Main and worker exit after ~12 s and are restarted by policy** |
+| Bull `active` entry after a worker kill | **Persists until the lock lease + stalled check (~80–110 s)** |
+
+Evidence for the last three rows:
+`docs/operations/fault-matrix.md` (2026-12-04).
 
 Two concepts the reports must keep separate:
 

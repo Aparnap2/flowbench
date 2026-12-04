@@ -1,9 +1,10 @@
 # FlowBench infrastructure.
 #
-# Scope note: this file currently defines ONLY the fresh, benchmark-owned
-# PostgreSQL and Redis. The n8n main/worker pair is added in task 0.3 once the
-# queue-mode topology is recreated with EXECUTIONS_MODE=queue and DB_TYPE=postgresdb.
-# Until then n8n runs as a separate, hand-started container.
+# Benchmark-owned PostgreSQL, Redis, and the n8n queue deployment (main +
+# worker). The n8n pair runs in queue mode against the dedicated `n8n`
+# database and the benchmark-owned Redis; see
+# docs/operations/n8n-queue-mode.md for the pinned contract and
+# docs/operations/queue-mode-verification.md for the evidence.
 #
 # Host ports are offset from the system defaults because 5432 and 6379 are
 # already occupied on this machine by unrelated projects.
