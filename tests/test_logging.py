@@ -24,6 +24,7 @@ from flowbench.logging import (
     current,
     derive_correlation_id,
     from_headers,
+    from_receipt,
     get_logger,
     new_correlation_id,
     normalise,
@@ -302,3 +303,29 @@ def test_source_code_contains_no_bare_print() -> None:
             if pattern.search(path.read_text(encoding="utf-8")):
                 offenders.append(str(path.relative_to(REPO_ROOT)))
     assert offenders == []
+
+
+def test_explicit_correlation_id_survives_a_receipt_round_trip() -> None:
+    """Ingress accepts an explicit ID; redelivery must reuse it verbatim."""
+
+    with correlate(run_id="run-1", event_id="event-1", correlation_id="caller-trace"):
+        receipt = {
+            "run_id": "run-1",
+            "event_id": "event-1",
+            "correlation_id": current()["correlation_id"],
+            "implementation": "python",
+            "attempt": 1,
+        }
+    structlog.contextvars.clear_contextvars()
+
+    rebuilt = from_receipt(receipt)
+    assert rebuilt["correlation_id"] == "caller-trace"
+    assert rebuilt["correlation_id"] != derive_correlation_id("run-1", "event-1")
+
+    with correlate(**rebuilt) as resumed:
+        assert resumed.correlation_id == "caller-trace"
+
+
+def test_legacy_receipt_without_an_id_falls_back_to_derivation() -> None:
+    rebuilt = from_receipt({"run_id": "run-1", "event_id": "event-1"})
+    assert rebuilt["correlation_id"] == "run-1:event-1"

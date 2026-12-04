@@ -114,7 +114,7 @@ to the run:
 - `bench.workload_events`: `PRIMARY KEY (run_id, event_id)`, `UNIQUE (run_id, sequence)`
 - `sim.crm_records`: `PRIMARY KEY (run_id, business_key)` — the authoritative
   `UNIQUE(run_id, business_key)` (D10/D21)
-- `app.ingest_receipts`: `PRIMARY KEY (run_id, event_id)`
+- `app.ingest_receipts`: `PRIMARY KEY (run_id, event_id)`, `correlation_id NOT NULL`
 - `app.execution_state`: `PRIMARY KEY (run_id, event_id)`
 - `app.execution_records`: `UNIQUE (run_id, event_id, attempt_number)`
 

@@ -57,6 +57,51 @@ Never generate a correlation ID inside a downstream service. If an implementatio
 receives no `X-FlowBench-*` headers, that is a propagation bug, not a reason to
 start a new trace.
 
+## Explicit correlation IDs are durable
+
+Reusing an inbound ID only for the in-flight request is not enough: after a
+worker crash, the redelivering process has no memory of it. The receipt stores
+the accepted ID, and redelivery reads it back.
+
+`app.ingest_receipts.correlation_id` is `NOT NULL` (migration `0006`). On
+ingress, write the value from `current()["correlation_id"]`; on redelivery,
+rebuild the context with `from_receipt(row)`.
+
+The sequence is:
+
+1. Inbound request supplies `X-FlowBench-Correlation-Id: caller-trace-abc`.
+2. The implementation persists a receipt with `correlation_id = caller-trace-abc`.
+3. The worker binds that value and processes the event.
+4. The worker crashes; no in-memory context survives.
+5. Another worker reads the durable receipt.
+6. `from_receipt()` returns `caller-trace-abc` verbatim, even though it differs
+   from `<run_id>:<event_id>`.
+
+Derived IDs are stored too, so changing the derivation rule later does not
+silently rewrite existing traces. Only a legacy receipt with no stored ID falls
+back to derivation.
+
+```python
+from flowbench.logging import correlate, current, from_receipt
+
+# ingress: persist what the caller supplied (or what was derived)
+receipt = {
+    "run_id": run_id,
+    "event_id": event_id,
+    "correlation_id": current()["correlation_id"],
+    "implementation": "python",
+}
+
+# redelivery after a restart
+with correlate(**from_receipt(receipt)):
+    log.info("event.redelivered")
+```
+
+Evidence: `test_explicit_correlation_id_survives_a_receipt_round_trip` (unit) and
+`test_explicit_correlation_id_is_durable_across_worker_restart` (PostgreSQL,
+real `flowbench_app` → `flowbench_controller` connections). A NOT NULL test
+guards against a future writer forgetting the field.
+
 ## Headers
 
 Both directions use the contract from D39 plus the attempt-level fields:
@@ -159,7 +204,8 @@ uv run pytest tests/test_logging.py -q
 ```
 
 The tests cover: JSON schema and UTC timestamps, deterministic correlation,
-reuse of inbound IDs, derivation on redelivery after a simulated restart,
+reuse of inbound IDs, durable explicit IDs across a receipt round-trip and a
+simulated worker restart, derivation for legacy receipts,
 response-header propagation, recursive credential/PII redaction, and one event
 traced across controller, Python, and CRM component loggers using propagated
 headers. That trace is an in-process check of the contract; the live

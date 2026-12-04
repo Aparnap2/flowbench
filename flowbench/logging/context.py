@@ -190,6 +190,28 @@ def current() -> dict[str, Any]:
     return normalise(get_contextvars())
 
 
+#: Fields copied out of a durable ingest receipt on redelivery.
+RECEIPT_FIELDS: Final[tuple[str, ...]] = (
+    "run_id",
+    "event_id",
+    "correlation_id",
+    "implementation",
+    "attempt",
+)
+
+
+def from_receipt(receipt: Mapping[str, Any]) -> dict[str, Any]:
+    """Rebuild correlation fields from a durable ingest receipt.
+
+    A stored ``correlation_id`` is authoritative and reused verbatim, including
+    an explicit ID that differs from ``<run_id>:<event_id>``. Only a legacy
+    receipt with no stored ID falls back to the deterministic derivation.
+    """
+
+    values = {name: receipt.get(name) for name in RECEIPT_FIELDS if receipt.get(name) is not None}
+    return _with_correlation(values)
+
+
 def outbound_headers(values: Mapping[str, Any] | None = None) -> dict[str, str]:
     """Build propagation headers from the current (or supplied) context."""
 

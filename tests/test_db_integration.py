@@ -18,6 +18,7 @@ from typing import Any
 
 import psycopg
 import pytest
+import structlog
 from flowbench.db import (
     MIGRATIONS_DIR,
     ROLE_APP,
@@ -34,6 +35,7 @@ from flowbench.db import (
     role_dsn,
 )
 from flowbench.db.migrate import MigrationError
+from flowbench.logging import correlate, from_receipt
 from psycopg import sql
 
 pytestmark = pytest.mark.integration
@@ -208,10 +210,10 @@ def _seed_app(conn: psycopg.Connection[Any], run_id: str) -> None:
     conn.execute(
         """
         INSERT INTO app.ingest_receipts
-            (run_id, event_id, implementation, payload_hash)
-        VALUES (%s, 'e1', 'python', 'payload-hash')
+            (run_id, event_id, implementation, payload_hash, correlation_id)
+        VALUES (%s, 'e1', 'python', 'payload-hash', %s)
         """,
-        (run_id,),
+        (run_id, f"{run_id}:e1"),
     )
     conn.execute(
         """
@@ -273,13 +275,13 @@ def test_clean_database_initializes_on_postgres_17(scratch: Scratch) -> None:
 def test_migrations_are_repeatable(scratch: Scratch) -> None:
     result = apply_migrations(dsn=scratch.admin_dsn, provision=True)
     assert result.applied == ()
-    assert result.already_applied == 5
+    assert result.already_applied == 6
 
     with _connect(scratch.admin_dsn) as conn:
         rows = conn.execute(
             "SELECT version, count(*) FROM bench.schema_migrations GROUP BY version ORDER BY version"
         ).fetchall()
-    assert rows == [(version, 1) for version in range(1, 6)]
+    assert rows == [(version, 1) for version in range(1, 7)]
 
 
 def test_changed_migration_is_rejected(scratch: Scratch) -> None:
@@ -498,3 +500,59 @@ def test_reset_run_removes_only_the_target_run(scratch: Scratch) -> None:
                 )
             ).fetchall()
             assert counts == [("run-b", 1)], f"{table} was not isolated: {counts}"
+
+
+def test_explicit_correlation_id_is_durable_across_worker_restart(scratch: Scratch) -> None:
+    """The exact ingress -> persist -> crash -> redeliver sequence."""
+
+    explicit = "caller-supplied-trace-abc"
+
+    # 1-2: ingress accepts an explicit ID and the receipt persists it.
+    with _connect(scratch.app_dsn) as app:
+        app.execute(
+            """
+            INSERT INTO app.ingest_receipts
+                (run_id, event_id, implementation, payload_hash, correlation_id)
+            VALUES ('run-1', 'e1', 'python', 'payload-hash', %s)
+            """,
+            (explicit,),
+        )
+
+    # 3-4: the accepting worker is gone; no in-memory context survives.
+    structlog.contextvars.clear_contextvars()
+
+    # 5: a different worker reads the durable receipt.
+    with _connect(scratch.controller_dsn) as controller:
+        row = _row(
+            controller,
+            """
+            SELECT run_id, event_id, correlation_id, implementation
+            FROM app.ingest_receipts
+            WHERE run_id = 'run-1' AND event_id = 'e1'
+            """,
+        )
+
+    # 6: the redelivered attempt keeps the explicit ID, not the derived one.
+    assert row[2] == explicit
+    assert row[2] != f"{row[0]}:{row[1]}"
+    receipt = {
+        "run_id": row[0],
+        "event_id": row[1],
+        "correlation_id": row[2],
+        "implementation": row[3],
+        "attempt": 2,
+    }
+    with correlate(**from_receipt(receipt)) as resumed:
+        assert resumed.correlation_id == explicit
+        assert resumed.attempt == 2
+
+
+def test_receipt_requires_a_correlation_id(scratch: Scratch) -> None:
+    with _connect(scratch.app_dsn) as app, pytest.raises(psycopg.errors.NotNullViolation):
+        app.execute(
+            """
+            INSERT INTO app.ingest_receipts
+                (run_id, event_id, implementation, payload_hash)
+            VALUES ('run-1', 'e1', 'python', 'payload-hash')
+            """
+        )
