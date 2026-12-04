@@ -3,7 +3,7 @@ SHELL := /bin/bash
 
 COMPOSE := docker compose
 
-.PHONY: help install hooks format lint typecheck test test-unit test-integration e2e up down logs bench migrate clean env
+.PHONY: help install hooks format lint typecheck test test-unit test-integration e2e up down logs bench migrate reset-run clean env
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -39,12 +39,21 @@ e2e: ## Run end-to-end benchmark tests
 test: ## Run all non-e2e tests
 	uv run pytest -m "not e2e"
 
-env: ## Create .env with generated n8n secrets (never overwrites)
-	@test -f .env || { cp .env.example .env; key=$$(openssl rand -hex 32); \
-		pw=$$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-24); \
-		sed -i "s|^N8N_ENCRYPTION_KEY=.*|N8N_ENCRYPTION_KEY=$$key|" .env; \
-		sed -i "s|^N8N_OWNER_PASSWORD=.*|N8N_OWNER_PASSWORD=$$pw|" .env; \
-		echo "Created .env with generated N8N_ENCRYPTION_KEY and N8N_OWNER_PASSWORD"; }
+env: ## Create .env with generated secrets (never overwrites non-empty values)
+	@test -f .env || cp .env.example .env
+	@for var in N8N_ENCRYPTION_KEY N8N_OWNER_PASSWORD FLOWBENCH_CONTROLLER_PASSWORD FLOWBENCH_SIM_PASSWORD FLOWBENCH_APP_PASSWORD FLOWBENCH_VERIFIER_PASSWORD; do \
+		if grep -q "^$$var=" .env; then \
+			cur=$$(grep "^$$var=" .env | cut -d= -f2-); \
+			if [ -z "$$cur" ]; then \
+				cur=$$(openssl rand -hex 32); \
+				sed -i "s|^$$var=.*|$$var=$$cur|" .env; \
+			fi; \
+		else \
+			cur=$$(openssl rand -hex 32); \
+			echo "$$var=$$cur" >> .env; \
+		fi; \
+	done
+	@echo ".env ready (secrets are not printed)"
 
 up: env ## Start the local stack
 	@test -f docker-compose.yml || { echo "docker-compose.yml is missing"; exit 1; }
@@ -60,6 +69,10 @@ logs: ## Tail stack logs
 
 migrate: ## Apply database migrations
 	uv run python scripts/migrate.py
+
+reset-run: ## Delete one run's rows (usage: make reset-run RUN_ID=...)
+	@test -n "$(RUN_ID)" || { echo "usage: make reset-run RUN_ID=<run-id>"; exit 2; }
+	uv run python scripts/reset_run.py --run-id "$(RUN_ID)" --yes
 
 bench: ## Run a benchmark (controller lands in Phase 7)
 	@echo "The benchmark controller is implemented in Phase 7 (task 7.2)."

@@ -49,17 +49,18 @@ enrichment/CRM services, the same business rules, and the same fault scenarios.
 ## Quickstart (scaffold)
 
 ```bash
-cp .env.example .env
+make env          # creates .env and fills every secret without printing it
 make install
 make hooks
 make lint
 make typecheck
 make test-unit
+make up           # PostgreSQL, Redis, n8n main + worker
+make migrate      # schemas, roles, and grants
 ```
 
-The full stack (`make up`) and benchmark commands (`make bench`) become
-available in later phases. See the task board in
-[`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md).
+Benchmark commands (`make bench`) become available in later phases. See the task
+board in [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md).
 
 ## Repository layout
 
@@ -70,7 +71,8 @@ benchmark/            controller, workload generator, verifier, ledger, metrics,
 mockoon/              enrichment environments (per fault scenario) + domain catalogue
 simulator/            thin stateful CRM API + call logging
 implementations/      python/ and n8n/ implementations
-flowbench/            shared contract and package metadata
+flowbench/            shared contract, config, database tooling, fault harness
+scripts/              migration and per-run reset CLIs
 db/migrations/        PostgreSQL schema migrations
 tests/                unit, integration, and end-to-end tests
 reports/              generated JSON/Markdown reports (samples committed)
@@ -80,6 +82,7 @@ reports/              generated JSON/Markdown reports (samples committed)
 
 - [`PRD.md`](./PRD.md) — product requirements
 - [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) — tasks, decisions, acceptance criteria
+- [`docs/operations/database.md`](./docs/operations/database.md) — schemas, roles, migrations, run reset
 
 ## Data and security
 

@@ -103,3 +103,14 @@ def test_any_n8n_service_must_run_in_queue_mode_on_postgres() -> None:
 @pytest.mark.parametrize("service", ["postgres", "redis"])
 def test_restart_policy_is_declared(service: str) -> None:
     assert _services()[service].get("restart") in {"unless-stopped", "always", "on-failure"}
+
+
+def test_application_services_do_not_receive_admin_database_credentials() -> None:
+    """Future implementation/simulator containers must use their own roles."""
+
+    for name, service in _services().items():
+        if name == "postgres":
+            continue
+        env = service.get("environment") or {}
+        assert "POSTGRES_USER" not in env, f"{name}: receives the admin database user"
+        assert "POSTGRES_PASSWORD" not in env, f"{name}: receives the admin database password"
