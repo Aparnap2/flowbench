@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 10 |
+| Completed | 11 |
 | In progress | 0 |
-| Remaining | 56 |
+| Remaining | 55 |
 | Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **1.4 Contract test suite** (0.6 license/hygiene remains open) |
-| Last commit | task 1.3 — reference expected-outcome evaluator |
+| Next task | **2.1 Deterministic workload generator** (0.6 license/hygiene remains open) |
+| Last commit | task 1.4 — contract test suite consolidation |
 
 Milestones:
 
@@ -131,6 +131,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D72 | Contract v1 frozen before implementations | `lead-crm/v1` defines fields, normalization, taxonomy, canonical JSON/SHA-256, and four duplicate modes; both implementations consume the same fixtures (`tests/fixtures/contract/cases.json`) and the committed JSON Schema. Any normalization/serialization change bumps `contract_version`. | Freezing identity and normalization first prevents the two implementations from drifting into non-comparable business inputs. |
 | D73 | Qualification rule frozen plan-verbatim | Tokens are exactly `company_size in {"smb", "mid"}`, `industry != "competitor"` (literal; `software` passes), `confidence >= 0.5`; unavailable enrichment is `None` input. Rule constants live in `flowbench/contract/enrichment.py`, independent of Mockoon catalogue data (3.1). | The plan pseudocode is the business definition; freezing it verbatim — including its surprising literal-competitor semantics — prevents simulator changes from silently redefining "qualified". Any token/threshold change is a rule change measured by the maintenance drill (H2). |
 | D74 | Oracle derives from observed attempts, not claims | `scenario_expected_outcome` reduces controller-observed `EnrichmentAttempt` history under a frozen `RetryBudget` (max_attempts=3, malformed_max_retries=1 from profiles); inconclusive histories raise instead of a default degraded verdict. | Observed responses are evidence, expected outcomes are policy (D23/B3). Deriving expectations from simulator logs keeps implementations from grading themselves, while an explicit raise beats a silent wrong expectation when logs are incomplete. |
+| D75 | Golden fixtures are hand-authored, never regenerated | Mutation evidence mutates in-memory copies or monkeypatched constants only; regenerating expectations from the code under test is forbidden. Cross-process `PYTHONHASHSEED` runs pin serialization determinism. | A golden file produced by the implementation it tests proves nothing; independent expectations are what make 1.1–1.3 a contract rather than a snapshot. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -492,9 +493,10 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: UNIT.
   - Depends: 1.1, 1.2.
 
-- [ ] **1.4 Contract test suite**
+- [x] **1.4 Contract test suite** — ✅ DONE
   - Scope: consolidate 1.1–1.3; golden fixtures; duplicate modes; contract version.
-  - Acceptance: suite green; mutating a golden fixture fails.
+  - Delivered: `tests/test_contract_suite.py` (15 tests); consolidation section in `docs/contract.md`.
+  - Evidence: golden inventory agrees with all frozen constants across the three fixture files; schema-required fields are behaviorally equivalent to parser `missing_field` failures; full event→enrichment→qualification→outcome chain agrees on shared fixtures; mutation tests (input/hash/schema copies + monkeypatched threshold, eligible sizes, country set, retry budget) prove goldens catch rule changes — committed fixtures are never mutated or regenerated from the implementation; five repeated suite evaluations digest identically and the flagship hash is stable across subprocesses with different `PYTHONHASHSEED` values.
   - Test phase: UNIT.
   - Depends: 1.3.
 
@@ -882,3 +884,4 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 1.1 completed: lead event contract `lead-crm/v1` frozen. Pydantic v2 `LeadEvent` with deterministic normalization (NFC names, casefolded ASCII email/domain, `www.` stripped only from `company_domain`, ISO alpha-2 country set of 249 codes, offset-required `received_at` in UTC), a 15-code error taxonomy collected non-raising via `validate_lead_event`, canonical JSON + SHA-256 payload hashes, and four duplicate modes including `conflicting_duplicate`. Committed JSON Schema artifact guarded by equality test; 45 contract tests green (170 unit + 14 integration overall). Spec in `docs/contract.md` for the n8n mirror. |
 | 2026-12-05 | Task 1.2 completed: qualification rules frozen. `qualify()` implements the plan pseudocode verbatim over the frozen enrichment payload `{domain, industry, company_size, confidence}`: eligible sizes `{"smb", "mid"}`, only literal industry `competitor` fails, confidence threshold 0.5 (0.49 fails, 0.50 passes), unavailable = `None` → `enrichment_unavailable`. Malformed payloads rejected by an 8-code parse taxonomy. 31 tests green (201 unit + 14 integration overall); shared fixtures for the n8n mirror; spec section in `docs/contract.md`. |
 | 2026-12-05 | Task 1.3 completed: reference expected-outcome evaluator. `base_expected_outcome` + `scenario_expected_outcome` implement D23 over frozen contracts: enriched/degraded/rejected kinds with explicit reason codes, attempt-history reduction (success wins; malformed/transient exhaustion and persistent outage degrade to `unavailable`+`needs_review`+`escalated`; invalid → rejected; unknown scenario and inconclusive history raise). ScenarioKind mirrors all 12 fault configs (test-enforced). 32 tests green (233 unit + 14 integration overall); spec in `docs/contract.md`. |
+| 2026-12-05 | Task 1.4 completed: contract suite consolidation. `tests/test_contract_suite.py` ties 1.1–1.3 together: fixture/constant agreement, schema↔parser behavioral equivalence, cross-contract chain checks, in-memory mutation tests proving goldens catch rule/schema changes, and repeated + cross-process determinism. 15 tests green (248 unit + 14 integration overall). Autonomous Execution Policy adopted into master instructions (Section 17) the same day; execution continues to 2.1 without approval pauses. |

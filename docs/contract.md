@@ -200,6 +200,28 @@ Evidence: `tests/test_outcomes.py` (32 tests) over
 1 invalid-event case, 6 explicit-error cases, plus purity/repeatability,
 custom budgets, and scenario-enum/config mirroring.
 
+## Contract suite consolidation (task 1.4)
+
+`tests/test_contract_suite.py` consolidates 1.1–1.3 over the four golden
+fixture files (`cases.json`, `qualification_cases.json`,
+`expected_outcome_cases.json`, plus the two committed JSON Schemas):
+
+- every fixture file must agree with the frozen constants (contract
+  version, confidence threshold, eligible sizes, competitor industry,
+  retry budget);
+- schema↔model equivalence is behavioral: removing any schema-required
+  field from a valid payload must make the parser fail `missing_field`;
+- the full chain (event → enrichment → `qualify()` → expected outcome)
+  must agree across modules on shared inputs;
+- **mutation tests** prove the goldens pin behavior: perturbing copies of
+  inputs/hashes/schemas, or monkeypatching frozen constants
+  (threshold, eligible sizes, country set, retry budget) in-memory, flips
+  results and is caught. Committed fixtures are never mutated and never
+  regenerated from the implementation under test;
+- determinism: five repeated whole-suite evaluations digest identically,
+  and the flagship payload hash is identical in subprocesses run with
+  different `PYTHONHASHSEED` values.
+
 ## Compatibility and versioning
 
 - `contract_version` is stored on every run; comparisons refuse mismatched
