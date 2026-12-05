@@ -1,0 +1,87 @@
+{
+  "additionalProperties": false,
+  "description": "One normalized lead event. Immutable after construction.",
+  "properties": {
+    "company_domain": {
+      "title": "Company Domain",
+      "type": "string"
+    },
+    "company_name": {
+      "title": "Company Name",
+      "type": "string"
+    },
+    "contract_version": {
+      "default": "lead-crm/v1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "country": {
+      "title": "Country",
+      "type": "string"
+    },
+    "email": {
+      "title": "Email",
+      "type": "string"
+    },
+    "event_id": {
+      "title": "Event Id",
+      "type": "string"
+    },
+    "first_name": {
+      "title": "First Name",
+      "type": "string"
+    },
+    "job_title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Title"
+    },
+    "last_name": {
+      "title": "Last Name",
+      "type": "string"
+    },
+    "received_at": {
+      "format": "date-time",
+      "title": "Received At",
+      "type": "string"
+    },
+    "source": {
+      "anyOf": [
+        {
+          "enum": [
+            "website",
+            "referral",
+            "partner",
+            "event",
+            "import"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source"
+    }
+  },
+  "required": [
+    "event_id",
+    "email",
+    "first_name",
+    "last_name",
+    "company_name",
+    "company_domain",
+    "country",
+    "received_at"
+  ],
+  "title": "LeadEvent",
+  "type": "object"
+}

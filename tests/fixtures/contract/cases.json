@@ -1,0 +1,454 @@
+{
+  "contract_version": "lead-crm/v1",
+  "valid_cases": [
+    {
+      "name": "flagship_messy_input",
+      "raw": {
+        "event_id": " evt-0001 ",
+        "contract_version": "lead-crm/v1",
+        "email": "  Jane.DOE@Example.COM ",
+        "first_name": "  Jane ",
+        "last_name": "Doé",
+        "company_name": "  Acme   Widgets  Ltd ",
+        "company_domain": "WWW.Acme-Widgets.COM.",
+        "country": "de",
+        "job_title": "  Head of   Sales ",
+        "source": " Website ",
+        "received_at": "2026-12-04T07:00:00+02:00"
+      },
+      "payload_hash": "7aa18db7a4e357a1e6d328340d77103e34358225adc60e090ea161df051bf310"
+    },
+    {
+      "name": "minimal_all_optionals_absent",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "payload_hash": "6516e10e0ea8f872e34e6dcd15f6f3af89d691692e118bbc0897dc965c3848c8"
+    },
+    {
+      "name": "unicode_names",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "José",
+        "last_name": "北京",
+        "company_name": "北京贸易有限公司",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "payload_hash": null
+    }
+  ],
+  "invalid_cases": [
+    {
+      "name": "missing_email",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "missing_field"
+      ]
+    },
+    {
+      "name": "email_missing_at",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada.example.com",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_email"
+      ]
+    },
+    {
+      "name": "email_local_double_dot",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "a..da@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_email"
+      ]
+    },
+    {
+      "name": "email_too_long",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.com",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "field_too_long"
+      ]
+    },
+    {
+      "name": "country_unknown_code",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "XX",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_country"
+      ]
+    },
+    {
+      "name": "country_three_letters",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "USA",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_country"
+      ]
+    },
+    {
+      "name": "country_blank",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "   ",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "blank_value"
+      ]
+    },
+    {
+      "name": "domain_single_label",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "acme",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_domain"
+      ]
+    },
+    {
+      "name": "domain_with_scheme",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "https://acme.com",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_domain"
+      ]
+    },
+    {
+      "name": "domain_with_underscore",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "acme_.com",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_domain"
+      ]
+    },
+    {
+      "name": "unsupported_version",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v2",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "unsupported_contract_version"
+      ]
+    },
+    {
+      "name": "unknown_extra_field",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z",
+        "segment": "smb"
+      },
+      "expected_codes": [
+        "unknown_field"
+      ]
+    },
+    {
+      "name": "timestamp_naive",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00"
+      },
+      "expected_codes": [
+        "invalid_timestamp"
+      ]
+    },
+    {
+      "name": "timestamp_garbage",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "next tuesday"
+      },
+      "expected_codes": [
+        "invalid_timestamp"
+      ]
+    },
+    {
+      "name": "first_name_blank",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "   ",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "blank_value"
+      ]
+    },
+    {
+      "name": "first_name_digits_only",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "12345",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_name"
+      ]
+    },
+    {
+      "name": "email_not_a_string",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": 42,
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_type"
+      ]
+    },
+    {
+      "name": "unsupported_source",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z",
+        "source": "phone"
+      },
+      "expected_codes": [
+        "unsupported_source"
+      ]
+    },
+    {
+      "name": "event_id_inner_space",
+      "raw": {
+        "event_id": "evt 1",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_event_id"
+      ]
+    },
+    {
+      "name": "multiple_errors",
+      "raw": {
+        "event_id": "evt-1001",
+        "contract_version": "lead-crm/v1",
+        "email": "not-an-email",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "ZZ",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "expected_codes": [
+        "invalid_country",
+        "invalid_email"
+      ]
+    }
+  ],
+  "duplicate_sequences": [
+    {
+      "name": "all_four_modes",
+      "raws": [
+        {
+          "event_id": "evt-2001",
+          "contract_version": "lead-crm/v1",
+          "email": "sam@river.example",
+          "first_name": "Ada",
+          "last_name": "Lovelace",
+          "company_name": "Analytical Engines Ltd",
+          "company_domain": "river.example",
+          "country": "GB",
+          "received_at": "2026-12-04T05:00:00Z"
+        },
+        {
+          "event_id": "evt-2001",
+          "contract_version": "lead-crm/v1",
+          "email": "sam@river.example",
+          "first_name": "Ada",
+          "last_name": "Lovelace",
+          "company_name": "Analytical Engines Ltd",
+          "company_domain": "river.example",
+          "country": "GB",
+          "received_at": "2026-12-04T05:00:00Z"
+        },
+        {
+          "event_id": "evt-2002",
+          "contract_version": "lead-crm/v1",
+          "email": " SAM@River.example ",
+          "first_name": "Ada",
+          "last_name": "Lovelace",
+          "company_name": "Analytical Engines Ltd",
+          "company_domain": "river.example",
+          "country": "GB",
+          "received_at": "2026-12-04T05:01:00Z",
+          "job_title": "CTO"
+        },
+        {
+          "event_id": "evt-2001",
+          "contract_version": "lead-crm/v1",
+          "email": "sam@river.example",
+          "first_name": "Ada",
+          "last_name": "Lovelace",
+          "company_name": "Totally Different Ltd",
+          "company_domain": "river.example",
+          "country": "GB",
+          "received_at": "2026-12-04T05:00:00Z"
+        }
+      ],
+      "expected_modes": [
+        "none",
+        "duplicate_delivery",
+        "repeat_lead",
+        "conflicting_duplicate"
+      ]
+    }
+  ]
+}

@@ -1,1 +1,55 @@
 """Shared event, outcome, and qualification contracts."""
+
+from __future__ import annotations
+
+from flowbench.contract.models import (
+    COUNTRY_CODES,
+    SOURCES,
+    ContractError,
+    ContractFieldError,
+    ContractValidationError,
+    DuplicateMode,
+    ErrorCode,
+    LeadEvent,
+    LeadSource,
+    ValidationResult,
+    business_key_from_email,
+    canonical_dict,
+    canonical_json,
+    classify_duplicate_modes,
+    lead_event_json_schema,
+    normalize_country,
+    normalize_domain,
+    normalize_email,
+    normalize_event_id,
+    parse_lead_event,
+    payload_hash,
+    validate_lead_event,
+)
+from flowbench.contract.version import CONTRACT_VERSION
+
+__all__ = [
+    "CONTRACT_VERSION",
+    "COUNTRY_CODES",
+    "SOURCES",
+    "ContractError",
+    "ContractFieldError",
+    "ContractValidationError",
+    "DuplicateMode",
+    "ErrorCode",
+    "LeadEvent",
+    "LeadSource",
+    "ValidationResult",
+    "business_key_from_email",
+    "canonical_dict",
+    "canonical_json",
+    "classify_duplicate_modes",
+    "lead_event_json_schema",
+    "normalize_country",
+    "normalize_domain",
+    "normalize_email",
+    "normalize_event_id",
+    "parse_lead_event",
+    "payload_hash",
+    "validate_lead_event",
+]

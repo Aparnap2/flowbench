@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 7 |
+| Completed | 8 |
 | In progress | 0 |
-| Remaining | 59 |
-| Current milestone | **M0 — Foundation** |
-| Next task | **1.1 Lead event contract & validation** (0.6 license/hygiene remains open) |
-| Last commit | task 0.7 — CI pipeline |
+| Remaining | 58 |
+| Current milestone | **M1 — Contract, workload, simulator, verifier** |
+| Next task | **1.2 Qualification rules** (0.6 license/hygiene remains open) |
+| Last commit | task 1.1 — lead event contract & validation |
 
 Milestones:
 
@@ -128,6 +128,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D69 | Receipt preserves the explicit ID | `app.ingest_receipts.correlation_id` is NOT NULL and stores the accepted ID verbatim. Redelivery rebuilds context with `from_receipt()`; derivation is only a fallback for legacy rows. | Reusing an inbound ID only in memory loses it on a crash. Persisting it keeps an explicit trace across worker restarts instead of silently switching to the derived value. |
 | D70 | Four required CI checks | `lint`, `typecheck`, `unit`, and `integration` run as separate jobs; integration needs the first three. Integration uses a `postgres:17` service and the real migrations, not a schema dump. | Regressions in contracts, schemas, and role boundaries fail automatically before they spread across components. |
 | D71 | CI credentials are per-run | The ephemeral Postgres service uses a fixed throwaway admin password; every application-role and n8n password is generated with `openssl rand` into `$GITHUB_ENV`. No `secrets.` reference and no committed role password. | CI needs no repository secrets, and a leaked workflow file grants nothing against a real environment. |
+| D72 | Contract v1 frozen before implementations | `lead-crm/v1` defines fields, normalization, taxonomy, canonical JSON/SHA-256, and four duplicate modes; both implementations consume the same fixtures (`tests/fixtures/contract/cases.json`) and the committed JSON Schema. Any normalization/serialization change bumps `contract_version`. | Freezing identity and normalization first prevents the two implementations from drifting into non-comparable business inputs. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -465,9 +466,11 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
 
 ### M1 — Contract, workload, simulator, verifier
 
-- [ ] **1.1 Lead event contract & validation**
+- [x] **1.1 Lead event contract & validation** — ✅ DONE
   - Scope: `flowbench/contract/models.py` (Pydantic v2), normalization, validation errors, business-key function, `contract_version`, duplicate modes.
-  - Acceptance: table-driven tests (valid, missing, bad email, bad country, whitespace, unicode); normalization deterministic.
+  - Delivered: `flowbench/contract/models.py` (`LeadEvent`, taxonomy, canonical JSON + SHA-256 `payload_hash`, `classify_duplicate_modes`); `flowbench/contract/lead_event.schema.json` (committed artifact, test-enforced equality); `tests/fixtures/contract/cases.json` (3 valid, 20 invalid, 1 four-mode duplicate sequence); `tests/test_contract.py`; `docs/contract.md` (freeze spec both implementations mirror).
+  - Semantics frozen: business key = normalized email; email domains keep `www.` while `company_domain` strips it; `country` must be one of 249 assigned ISO alpha-2 codes; `received_at` requires an offset and normalizes to UTC; same `event_id` with different content is `conflicting_duplicate`, never a silent redelivery. Flagship messy input hashes to `7aa18db7…bf310`.
+  - Evidence (2026-12-05): **45 contract tests green** (valid/missing/bad-email/bad-country/whitespace/unicode + boundaries); 170 unit + 14 integration overall; lint/mypy clean.
   - Test phase: UNIT.
   - Depends: 0.2.
 
@@ -870,3 +873,4 @@ make test                                            # unit + integration
 | 2026-12-04 | Task 0.5 completed: structured JSON logging and correlation IDs. One ID is minted at ingress (reused if supplied, else derived as `<run_id>:<event_id>`) and only propagated; a simulated worker restart recomputed the same ID. Every line carries the base + correlation schema with UTC timestamps. Recursive redaction covers credentials, DSN passwords, bearer tokens, and lead PII. Ruff `T20` now forbids bare `print(`; CLI output uses `console.out/err`. 16 unit tests green. |
 | 2026-12-04 | Task 0.5a completed: durable explicit correlation IDs. Migration `0006` adds `app.ingest_receipts.correlation_id` (backfilled, NOT NULL, indexed) because reusing an inbound ID only in memory loses it on a worker crash. Redelivery rebuilds with `from_receipt()`, which reuses the stored value verbatim; derivation is only a legacy fallback. The exact ingress → persist → crash → redeliver sequence is covered by a real PostgreSQL test using `flowbench_app` to write and `flowbench_controller` to read. 18 unit + 14 integration tests green; n8n data unchanged. |
 | 2026-12-04 | Task 0.7 completed: four-job GitHub Actions pipeline. Lint, strict mypy, unit tests, and a PostgreSQL 17 integration job that bootstraps the CI-only n8n database, applies the real migrations, and runs real-role tests. No repository secrets: application-role passwords are generated per run; the bootstrap script refuses to run outside CI without `--force`. JUnit artifacts upload on failure. Structural workflow tests guard triggers, jobs, commands, and the no-secrets rule. `make ci` is the local equivalent. |
+| 2026-12-05 | Task 1.1 completed: lead event contract `lead-crm/v1` frozen. Pydantic v2 `LeadEvent` with deterministic normalization (NFC names, casefolded ASCII email/domain, `www.` stripped only from `company_domain`, ISO alpha-2 country set of 249 codes, offset-required `received_at` in UTC), a 15-code error taxonomy collected non-raising via `validate_lead_event`, canonical JSON + SHA-256 payload hashes, and four duplicate modes including `conflicting_duplicate`. Committed JSON Schema artifact guarded by equality test; 45 contract tests green (170 unit + 14 integration overall). Spec in `docs/contract.md` for the n8n mirror. |

@@ -83,6 +83,7 @@ reports/              generated JSON/Markdown reports (samples committed)
 - [`docs/operations/database.md`](./docs/operations/database.md) — schemas, roles, migrations, run reset
 - [`docs/operations/observability.md`](./docs/operations/observability.md) — JSON log schema, correlation IDs, redaction
 - [`docs/operations/ci.md`](./docs/operations/ci.md) — CI jobs, local parity, required checks
+- [`docs/contract.md`](./docs/contract.md) — frozen `lead-crm/v1` event contract, taxonomy, canonical hashing
 
 ## Data and security
 
