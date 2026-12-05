@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -24,12 +25,20 @@ import psycopg
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 from flowbench.contract.version import CONTRACT_VERSION
-from flowbench.logging import configure_logging, correlate, from_headers, get_logger
+from flowbench.logging import (
+    configure_logging,
+    correlate,
+    derive_correlation_id,
+    from_headers,
+    get_logger,
+)
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, ConfigDict, field_validator
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from simulator.crm.service import AcceptedRow, Decision, decide
+from simulator.ingest import classify_crm_fault, parse_attempt_header
 
 log = get_logger("crm-simulator")
 
@@ -85,6 +94,60 @@ def create_app(dsn: str | None = None) -> FastAPI:
         ConnectionPool(resolved, min_size=1, max_size=8, open=False) if resolved else None
     )
     app = FastAPI(title="FlowBench CRM Simulator", version="0.1.0")
+
+    class _SimulatorLogMiddleware(BaseHTTPMiddleware):
+        """Self-log every /crm call (source='crm') with observed duration.
+
+        Rows are skipped when correlation headers are absent (the handler
+        still enforces its own validation). Logging failures are swallowed
+        into structured logs: evidence capture must never break CRM calls.
+        """
+
+        async def dispatch(self, request: Request, call_next: Any) -> Any:
+            started = time.monotonic()
+            response = await call_next(request)
+            if pool is not None and request.url.path.startswith("/crm/"):
+                duration_ms = (time.monotonic() - started) * 1000.0
+                run_id = request.headers.get("x-flowbench-run-id", "").strip()
+                event_id = request.headers.get("x-flowbench-event-id", "").strip()
+                if run_id and event_id:
+                    try:
+                        correlation = request.headers.get(
+                            "x-flowbench-correlation-id"
+                        ) or derive_correlation_id(run_id, event_id)
+                        with pool.connection() as conn, conn.cursor() as cur:
+                            cur.execute(
+                                """
+                                INSERT INTO sim.simulator_request_log
+                                    (run_id, event_id, execution_id, implementation,
+                                     attempt, source, method, path, status_code,
+                                     duration_ms, configured_latency_ms, fault,
+                                     correlation_id, requested_at, source_uuid)
+                                VALUES (%s, %s, %s, %s, %s, 'crm', %s, %s, %s,
+                                        %s, NULL, %s, %s, now(), NULL)
+                                """,
+                                (
+                                    run_id,
+                                    event_id,
+                                    request.headers.get("x-flowbench-execution-id"),
+                                    request.headers.get("x-flowbench-implementation", "unknown"),
+                                    parse_attempt_header(
+                                        request.headers.get("x-flowbench-attempt")
+                                    ),
+                                    request.method,
+                                    request.url.path,
+                                    response.status_code,
+                                    round(duration_ms, 3),
+                                    classify_crm_fault(response.status_code),
+                                    correlation,
+                                ),
+                            )
+                    except Exception:
+                        log.exception("crm.self_log_failed")
+            return response
+
+    if pool is not None:
+        app.add_middleware(_SimulatorLogMiddleware)
 
     @app.on_event("startup")
     def _open_pool() -> None:
