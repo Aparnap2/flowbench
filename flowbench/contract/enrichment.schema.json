@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "description": "One normalized enrichment payload. Immutable after construction.",
+  "properties": {
+    "company_size": {
+      "title": "Company Size",
+      "type": "string"
+    },
+    "confidence": {
+      "title": "Confidence",
+      "type": "number"
+    },
+    "domain": {
+      "title": "Domain",
+      "type": "string"
+    },
+    "industry": {
+      "title": "Industry",
+      "type": "string"
+    }
+  },
+  "required": [
+    "domain",
+    "industry",
+    "company_size",
+    "confidence"
+  ],
+  "title": "EnrichmentResult",
+  "type": "object"
+}

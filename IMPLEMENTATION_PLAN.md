@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 8 |
+| Completed | 9 |
 | In progress | 0 |
-| Remaining | 58 |
+| Remaining | 57 |
 | Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **1.2 Qualification rules** (0.6 license/hygiene remains open) |
-| Last commit | task 1.1 — lead event contract & validation |
+| Next task | **1.3 Reference expected-outcome evaluator** (0.6 license/hygiene remains open) |
+| Last commit | task 1.2 — qualification rules |
 
 Milestones:
 
@@ -129,6 +129,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D70 | Four required CI checks | `lint`, `typecheck`, `unit`, and `integration` run as separate jobs; integration needs the first three. Integration uses a `postgres:17` service and the real migrations, not a schema dump. | Regressions in contracts, schemas, and role boundaries fail automatically before they spread across components. |
 | D71 | CI credentials are per-run | The ephemeral Postgres service uses a fixed throwaway admin password; every application-role and n8n password is generated with `openssl rand` into `$GITHUB_ENV`. No `secrets.` reference and no committed role password. | CI needs no repository secrets, and a leaked workflow file grants nothing against a real environment. |
 | D72 | Contract v1 frozen before implementations | `lead-crm/v1` defines fields, normalization, taxonomy, canonical JSON/SHA-256, and four duplicate modes; both implementations consume the same fixtures (`tests/fixtures/contract/cases.json`) and the committed JSON Schema. Any normalization/serialization change bumps `contract_version`. | Freezing identity and normalization first prevents the two implementations from drifting into non-comparable business inputs. |
+| D73 | Qualification rule frozen plan-verbatim | Tokens are exactly `company_size in {"smb", "mid"}`, `industry != "competitor"` (literal; `software` passes), `confidence >= 0.5`; unavailable enrichment is `None` input. Rule constants live in `flowbench/contract/enrichment.py`, independent of Mockoon catalogue data (3.1). | The plan pseudocode is the business definition; freezing it verbatim — including its surprising literal-competitor semantics — prevents simulator changes from silently redefining "qualified". Any token/threshold change is a rule change measured by the maintenance drill (H2). |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -474,9 +475,11 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: UNIT.
   - Depends: 0.2.
 
-- [ ] **1.2 Qualification rules**
+- [x] **1.2 Qualification rules** — ✅ DONE
   - Scope: pure `qualify(enrichment)` with frozen rule; boundary tests (0.49/0.50, competitor, unavailable, sizes).
-  - Acceptance: full branch coverage; no I/O.
+  - Delivered: `flowbench/contract/enrichment.py` (`EnrichmentResult`, `qualify()`, frozen constants, parse taxonomy); `flowbench/contract/enrichment.schema.json` (committed artifact, equality-tested); `tests/fixtures/contract/qualification_cases.json` (14 decision cases + 10 malformed cases); `tests/test_qualification.py`; qualification section in `docs/contract.md`.
+  - Rule (plan pseudocode verbatim): enriched and `company_size in {"smb", "mid"}` and `industry != "competitor"` and `confidence >= 0.5`. Only the literal industry `competitor` fails — `software` is a prospect industry. Unavailable/malformed-after-retry passes `None` → `enrichment_unavailable`; 1.3 maps that to the degraded `needs_review` row. All failing reasons are reported in frozen order.
+  - Evidence (2026-12-05): **31 qualification tests green**; 201 unit + 14 integration overall; lint/mypy clean; every rule branch covered.
   - Test phase: UNIT.
   - Depends: 1.1.
 
@@ -874,3 +877,4 @@ make test                                            # unit + integration
 | 2026-12-04 | Task 0.5a completed: durable explicit correlation IDs. Migration `0006` adds `app.ingest_receipts.correlation_id` (backfilled, NOT NULL, indexed) because reusing an inbound ID only in memory loses it on a worker crash. Redelivery rebuilds with `from_receipt()`, which reuses the stored value verbatim; derivation is only a legacy fallback. The exact ingress → persist → crash → redeliver sequence is covered by a real PostgreSQL test using `flowbench_app` to write and `flowbench_controller` to read. 18 unit + 14 integration tests green; n8n data unchanged. |
 | 2026-12-04 | Task 0.7 completed: four-job GitHub Actions pipeline. Lint, strict mypy, unit tests, and a PostgreSQL 17 integration job that bootstraps the CI-only n8n database, applies the real migrations, and runs real-role tests. No repository secrets: application-role passwords are generated per run; the bootstrap script refuses to run outside CI without `--force`. JUnit artifacts upload on failure. Structural workflow tests guard triggers, jobs, commands, and the no-secrets rule. `make ci` is the local equivalent. |
 | 2026-12-05 | Task 1.1 completed: lead event contract `lead-crm/v1` frozen. Pydantic v2 `LeadEvent` with deterministic normalization (NFC names, casefolded ASCII email/domain, `www.` stripped only from `company_domain`, ISO alpha-2 country set of 249 codes, offset-required `received_at` in UTC), a 15-code error taxonomy collected non-raising via `validate_lead_event`, canonical JSON + SHA-256 payload hashes, and four duplicate modes including `conflicting_duplicate`. Committed JSON Schema artifact guarded by equality test; 45 contract tests green (170 unit + 14 integration overall). Spec in `docs/contract.md` for the n8n mirror. |
+| 2026-12-05 | Task 1.2 completed: qualification rules frozen. `qualify()` implements the plan pseudocode verbatim over the frozen enrichment payload `{domain, industry, company_size, confidence}`: eligible sizes `{"smb", "mid"}`, only literal industry `competitor` fails, confidence threshold 0.5 (0.49 fails, 0.50 passes), unavailable = `None` → `enrichment_unavailable`. Malformed payloads rejected by an 8-code parse taxonomy. 31 tests green (201 unit + 14 integration overall); shared fixtures for the n8n mirror; spec section in `docs/contract.md`. |

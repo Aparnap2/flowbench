@@ -103,6 +103,52 @@ normalizes to `jane.doe@example.com` / `acme-widgets.com` / `2026-12-04T05:00:00
 with `payload_hash = 7aa18db7a4e357a1e6d328340d77103e34358225adc60e090ea161df051bf310`.
 Any change to these rules must change the hash and bump the contract version.
 
+## Enrichment payload and qualification rule (frozen, task 1.2)
+
+The enrichment simulator returns exactly
+`{domain, industry, company_size, confidence}` per domain
+(`flowbench/contract/enrichment.py`, schema artifact
+`flowbench/contract/enrichment.schema.json`). Field rules: `domain` uses the
+same normalization as `company_domain`; `industry` is trimmed/casefolded with
+collapsed whitespace; `company_size` is a casefolded token with
+whitespace/hyphen runs folded to `_`; `confidence` is a finite number in
+[0, 1] (integers allowed, booleans and numeric strings rejected). Unknown
+fields are rejected. Malformed payloads fail parsing with the codes
+`missing_field`, `unknown_field`, `invalid_type`, `invalid_value`,
+`blank_value`, `field_too_long`, `invalid_domain`, `invalid_confidence`.
+
+The qualification rule is frozen independently of the simulator — catalogue
+data changes must never change what counts as qualified:
+
+```text
+qualified = enrichment_status == "enriched"
+            and company_size in {"smb", "mid"}
+            and industry != "competitor"
+            and confidence >= 0.5
+```
+
+Layering: `enrichment_status == "enriched"` corresponds to a successfully
+parsed payload; unavailable (or malformed after the caller's bounded retry)
+is represented by passing `None` to `qualify()`. The scenario-aware
+expected-outcome evaluator (task 1.3) maps that case to the degraded CRM row
+(`enrichment_status=unavailable`, `qualification_status=needs_review`,
+terminal `escalated`) per D23.
+
+| Condition | Result |
+|---|---|
+| confidence 0.49 | not qualified — `confidence_below_threshold` |
+| confidence 0.50 (other conditions pass) | qualified |
+| industry `competitor` (only this literal; `software` passes) | not qualified — `competitor_industry` |
+| company_size `smb` or `mid` | eligible |
+| any other company_size token (`enterprise`, future buckets) | not qualified — `company_size_ineligible` |
+| enrichment unavailable (`None`) | not qualified — `enrichment_unavailable` |
+
+`qualify()` is pure (no I/O, no mutation) and reports **all** failing
+conditions in the frozen order: confidence, competitor, company size.
+Evidence: `tests/test_qualification.py` (31 tests) over shared fixtures in
+`tests/fixtures/contract/qualification_cases.json` — the same fixtures the
+n8n mirror must satisfy.
+
 ## Compatibility and versioning
 
 - `contract_version` is stored on every run; comparisons refuse mismatched

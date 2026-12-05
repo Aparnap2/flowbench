@@ -1,0 +1,298 @@
+{
+  "rule": "qualified = enriched and company_size in {smb, mid} and industry != competitor and confidence >= 0.5",
+  "confidence_threshold": 0.5,
+  "eligible_company_sizes": [
+    "mid",
+    "smb"
+  ],
+  "competitor_industry": "competitor",
+  "qualified_cases": [
+    {
+      "name": "confidence_049_not_qualified",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "mid",
+        "confidence": 0.49
+      },
+      "expected_qualified": false,
+      "expected_reasons": [
+        "confidence_below_threshold"
+      ]
+    },
+    {
+      "name": "confidence_050_boundary_passes",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "smb",
+        "confidence": 0.5
+      },
+      "expected_qualified": true,
+      "expected_reasons": []
+    },
+    {
+      "name": "confidence_050_but_competitor",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "competitor",
+        "company_size": "mid",
+        "confidence": 0.5
+      },
+      "expected_qualified": false,
+      "expected_reasons": [
+        "competitor_industry"
+      ]
+    },
+    {
+      "name": "competitor_industry_case_normalized",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "  COMPETITOR ",
+        "company_size": "mid",
+        "confidence": 0.9
+      },
+      "expected_qualified": false,
+      "expected_reasons": [
+        "competitor_industry"
+      ]
+    },
+    {
+      "name": "software_industry_is_not_competitor",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "software",
+        "company_size": "mid",
+        "confidence": 0.9
+      },
+      "expected_qualified": true,
+      "expected_reasons": []
+    },
+    {
+      "name": "enrichment_unavailable",
+      "raw": null,
+      "expected_qualified": false,
+      "expected_reasons": [
+        "enrichment_unavailable"
+      ]
+    },
+    {
+      "name": "size_smb_eligible",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "smb",
+        "confidence": 0.9
+      },
+      "expected_qualified": true,
+      "expected_reasons": []
+    },
+    {
+      "name": "size_mid_eligible",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "mid",
+        "confidence": 0.9
+      },
+      "expected_qualified": true,
+      "expected_reasons": []
+    },
+    {
+      "name": "size_mid_uppercase_normalized",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "MID",
+        "confidence": 0.9
+      },
+      "expected_qualified": true,
+      "expected_reasons": []
+    },
+    {
+      "name": "size_enterprise_ineligible",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "enterprise",
+        "confidence": 0.9
+      },
+      "expected_qualified": false,
+      "expected_reasons": [
+        "company_size_ineligible"
+      ]
+    },
+    {
+      "name": "size_unknown_token_ineligible",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "startup",
+        "confidence": 0.9
+      },
+      "expected_qualified": false,
+      "expected_reasons": [
+        "company_size_ineligible"
+      ]
+    },
+    {
+      "name": "all_conditions_fail_in_frozen_order",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "competitor",
+        "company_size": "enterprise",
+        "confidence": 0.1
+      },
+      "expected_qualified": false,
+      "expected_reasons": [
+        "confidence_below_threshold",
+        "competitor_industry",
+        "company_size_ineligible"
+      ]
+    },
+    {
+      "name": "confidence_zero",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "mid",
+        "confidence": 0.0
+      },
+      "expected_qualified": false,
+      "expected_reasons": [
+        "confidence_below_threshold"
+      ]
+    },
+    {
+      "name": "confidence_one_passes",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "smb",
+        "confidence": 1.0
+      },
+      "expected_qualified": true,
+      "expected_reasons": []
+    }
+  ],
+  "malformed_cases": [
+    {
+      "name": "missing_confidence",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "mid"
+      },
+      "expected_codes": [
+        "missing_field"
+      ]
+    },
+    {
+      "name": "confidence_above_one",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "mid",
+        "confidence": 1.5
+      },
+      "expected_codes": [
+        "invalid_confidence"
+      ]
+    },
+    {
+      "name": "confidence_negative",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "mid",
+        "confidence": -0.1
+      },
+      "expected_codes": [
+        "invalid_confidence"
+      ]
+    },
+    {
+      "name": "confidence_string",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "mid",
+        "confidence": "0.9"
+      },
+      "expected_codes": [
+        "invalid_type"
+      ]
+    },
+    {
+      "name": "confidence_bool",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "mid",
+        "confidence": true
+      },
+      "expected_codes": [
+        "invalid_type"
+      ]
+    },
+    {
+      "name": "missing_industry",
+      "raw": {
+        "domain": "acme.example",
+        "company_size": "mid",
+        "confidence": 0.9
+      },
+      "expected_codes": [
+        "missing_field"
+      ]
+    },
+    {
+      "name": "blank_company_size",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "   ",
+        "confidence": 0.9
+      },
+      "expected_codes": [
+        "blank_value"
+      ]
+    },
+    {
+      "name": "bad_domain_single_label",
+      "raw": {
+        "domain": "acme",
+        "industry": "finance",
+        "company_size": "mid",
+        "confidence": 0.9
+      },
+      "expected_codes": [
+        "invalid_domain"
+      ]
+    },
+    {
+      "name": "unknown_extra_field",
+      "raw": {
+        "domain": "acme.example",
+        "industry": "finance",
+        "company_size": "mid",
+        "confidence": 0.9,
+        "revenue": 1000000
+      },
+      "expected_codes": [
+        "unknown_field"
+      ]
+    },
+    {
+      "name": "missing_domain",
+      "raw": {
+        "industry": "finance",
+        "company_size": "mid",
+        "confidence": 0.9
+      },
+      "expected_codes": [
+        "missing_field"
+      ]
+    }
+  ]
+}
