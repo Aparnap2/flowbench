@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 16 |
+| Completed | 17 |
 | In progress | 0 |
-| Remaining | 50 |
+| Remaining | 49 |
 | Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **4.1 Independent verifier core** (prioritized: dependencies 1.3+3.2 met; 3.5 fault engine and 3.3 stub remain open) |
-| Last commit | task 3.4 — call logging & Mockoon log ingestion |
+| Next task | **4.2 Verifier detection tests (adversarial)** (in progress immediately after 4.1) |
+| Last commit | task 4.1 — independent verifier core |
 
 Milestones:
 
@@ -136,6 +136,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D77 | Mockoon fallback: regular routes per domain | CRUD bucket serving did not engage from hand-authored env files on mockoon/cli:9.11.0 (7 variants, empty 200s, buckets parsed). Production shape: generated regular route per catalogue domain (exact frozen payloads) + header-rule responses for faults. | The spike gate existed to decide this empirically; regular routes use only core documented features (rules, latency, logs) all proven live, and exact payloads avoid the CRUD `id`-field contract friction entirely. |
 | D78 | CRM winner by business time, applied transactionally | `(received_at, event_id)` decides; `SELECT … FOR UPDATE` per (run_id, business_key) serializes races; audit row written in the same transaction for every decision incl. rejections. | Arrival-order wins would make outcomes scheduling-dependent and unreproducible; business-time LWW plus atomic audit gives deterministic convergence with a complete evidence trail. |
 | D79 | Ingestion dedupe by Mockoon transaction UUID | Migration 0007 adds `source_uuid` + partial unique index `(run_id, source_uuid)`; headerless transactions are skipped/counted; configured and observed latency stay in separate columns. | Idempotent paging makes completeness provable (known-count tests) without trusting implementation logs for cost or attempt history. |
+| D80 | Verifier dimensions + catalogue-paired expectations | Business/audit/telemetry reported separately; successful enrichment attempts pair with fixed-catalogue payloads by domain (request logs store no bodies); audit replayed through shared `decide()` mapping. | Keeps the oracle independent of the state it checks and prevents missing telemetry from masquerading as full verification. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -562,9 +563,11 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: INTEGRATION.
   - Depends: 3.5.
 
-- [ ] **4.1 Independent verifier core**
+- [x] **4.1 Independent verifier core** — ✅ DONE
   - Scope: `benchmark/verifier.py` reads `bench.workload_events` + `sim.crm_records`/`sim.crm_audit_log` (read-only) + scenario expectations; emits per-event verdicts + violations; never trusts implementation flags.
-  - Acceptance: valid run → all verified; report includes counts + violation details; run-scoped.
+  - Delivered: `benchmark/verifier.py` (`verify_run`, `persist_verdicts`, catalogue loader, audit replay through the shared CRM `decide()` mapping), `docs/operations/verifier.md`, `tests/test_verifier.py` (10 tests: happy path + persistence + read-only enforcement, field mismatch, missing row, insufficient evidence, degraded/recovery scenarios, duplicate delivery + repeat leads, audit replay mismatch, worker-interruption unresolved, crash-after-write telemetry gap, invalid rejected/accepted, dataset mismatch).
+  - Semantics (D80): five verdict statuses; business/audit/telemetry dimensions reported independently (correct row + missing telemetry ≠ fully verified); expected enrichment paired from the fixed catalogue by domain, never from CRM row contents; inconclusive histories → insufficient_evidence, open receipts → unresolved; timeouts never fabricated from Mockoon logs.
+  - Evidence (2026-12-05): valid seeded run → all verified; corruptions flip verdicts with named violations; verifier role proven unable to write. 292 unit + 38 integration overall after full run.
   - Test phase: INTEGRATION.
   - Depends: 1.3, 3.2.
 
@@ -903,3 +906,4 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 3.1 completed: Mockoon spike gate passed via documented fallback. Deterministic per-domain enrichment, event+attempt-targeted 429 rules, malformed/slow probes, ingestible transaction logs, restart determinism, and scenario-env switching all proven live on mockoon/cli:9.11.0 (`scripts/mockoon_spike_probe.py` 6/6). CRUD bucket serving never engaged from hand-authored env files (7 variants); regular routes per domain adopted (D77). 12 spike tests green (268 unit + 22 integration overall). |
 | 2026-12-05 | Task 3.2 completed: stateful CRM simulator. FastAPI service on the sim schema: transactional last-write-wins by (received_at, event_id), idempotent duplicate handling, conflicting-duplicate and stale 409s with zero state change, per-attempt audit rows, run-isolated read-back, structured correlation logging without raw keys/PII. Compose service healthy; 11 new tests (decision unit + real-PostgreSQL integration). |
 | 2026-12-05 | Task 3.4 completed: call logging & Mockoon log ingestion. Migration 0007 adds source-uuid dedupe + execution/configured-latency columns; controller-side ingestion pages Mockoon admin logs idempotently (proven against a known 7-request set, re-ingest inserts 0); CRM middleware self-logs with observed durations; server-side fault taxonomy only. 282 unit + 28 integration overall. Next per direction: 4.1 verifier core (3.5 fault engine remains dependency-ready). |
+| 2026-12-05 | Task 4.1 completed: independent verifier core. Read-only reconciliation of workload, CRM records/audit, and simulator request logs against the 1.3 oracle + catalogue-paired enrichment; audit replay via shared decide() mapping; five verdict statuses with business/audit/telemetry dimensions; verdict persistence via controller connection. 10 integration tests green. |

@@ -37,25 +37,19 @@ from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, ConfigDict, field_validator
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from simulator.crm.service import AcceptedRow, Decision, decide
+from simulator.crm.service import (
+    OPERATION_BY_DECISION,
+    OUTCOME_BY_DECISION,
+    AcceptedRow,
+    Decision,
+    decide,
+)
 from simulator.ingest import classify_crm_fault, parse_attempt_header
 
 log = get_logger("crm-simulator")
 
-_OPERATION = {
-    Decision.CREATE: "create",
-    Decision.UPDATE: "update",
-    Decision.DUPLICATE: "duplicate",
-    Decision.STALE: "reject",
-    Decision.CONFLICT: "reject",
-}
-_OUTCOME = {
-    Decision.CREATE: "created",
-    Decision.UPDATE: "updated",
-    Decision.DUPLICATE: "duplicate",
-    Decision.STALE: "stale_write",
-    Decision.CONFLICT: "conflicting_duplicate",
-}
+_OPERATION = OPERATION_BY_DECISION
+_OUTCOME = OUTCOME_BY_DECISION
 
 
 class UpsertRequest(BaseModel):

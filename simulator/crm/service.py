@@ -53,3 +53,22 @@ def decide(
     if incoming_key > accepted_key:
         return Decision.UPDATE
     return Decision.STALE
+
+
+#: Audit ``operation`` per decision (shared by CRM writer and verifier replay).
+OPERATION_BY_DECISION: dict[Decision, str] = {
+    Decision.CREATE: "create",
+    Decision.UPDATE: "update",
+    Decision.DUPLICATE: "duplicate",
+    Decision.STALE: "reject",
+    Decision.CONFLICT: "reject",
+}
+
+#: Audit ``outcome`` per decision.
+OUTCOME_BY_DECISION: dict[Decision, str] = {
+    Decision.CREATE: "created",
+    Decision.UPDATE: "updated",
+    Decision.DUPLICATE: "duplicate",
+    Decision.STALE: "stale_write",
+    Decision.CONFLICT: "conflicting_duplicate",
+}
