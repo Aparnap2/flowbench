@@ -53,6 +53,25 @@ with an open receipt reports `unresolved`, not failure or success.
 `duplicate_detected` reflects duplicate audit outcomes or duplicate
 creates. Re-verification upserts on `(run_id, event_id)`.
 
+## CLI and `verification/v1` output (4.3)
+
+`python -m benchmark.verifier --run-id RUN [--scenario …] [--output FILE]
+[--manifest FILE] [--include-receipts] [--persist]` emits canonical
+`verification/v1` JSON (sorted keys, events in workload sequence order,
+no timestamps; schema artifact `benchmark/verification-v1.schema.json`,
+strict additionalProperties). Logs go to stderr; stdout is JSON only.
+
+Frozen exit codes: **0** acceptable (every event verified or correctly
+rejected, zero violations, dataset hash matches when checked);
+**1** report generated but not acceptable (mismatched / unresolved /
+insufficient_evidence / telemetry gaps / dataset mismatch — statuses
+stay distinct in the JSON; inconclusive is not failed, but neither
+passes); **2** no valid report (unknown run, contract mismatch, bad
+catalogue, DB/env failure — error JSON on stderr). `--persist` writes
+verdicts over a separate controller connection; without it the CLI
+mutates nothing. An independent consumer needs only the JSON file plus
+this table to accept or reject a run.
+
 ## Fleet of checks (4.2 adversarial classes)
 
 Missing row, wrong field, wrong qualification, incomplete enrichment

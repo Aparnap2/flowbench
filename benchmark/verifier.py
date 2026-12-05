@@ -28,9 +28,10 @@ Evidence model highlights:
 
 from __future__ import annotations
 
+import argparse
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -62,6 +63,7 @@ from simulator.crm.service import (
 from benchmark.workload import WorkloadDataset, dataset_hash
 
 __all__ = [
+    "REPORT_SCHEMA_VERSION",
     "VERIFIER_VERSION",
     "AuditDimension",
     "BusinessDimension",
@@ -72,12 +74,16 @@ __all__ = [
     "VerificationReport",
     "VerifierInputError",
     "Violation",
+    "canonical_report_json",
     "load_catalogue_domains",
+    "main",
     "persist_verdicts",
+    "report_acceptable",
     "verify_run",
 ]
 
 VERIFIER_VERSION = "verifier/v1"
+REPORT_SCHEMA_VERSION = "verification/v1"
 
 _RECORD_FIELDS = (
     "email",
@@ -798,3 +804,163 @@ def persist_verdicts(controller_conn: psycopg.Connection[Any], report: Verificat
             rows,
         )
     return len(rows)
+
+
+def canonical_report_json(report: VerificationReport) -> str:
+    """Byte-stable canonical JSON for ``verification/v1`` reports.
+
+    Sorted keys, 2-space indent, trailing newline, events in workload
+    sequence order (verifier builds them that way), no timestamps — the
+    same evidence always renders identical bytes.
+    """
+    payload = {"schema_version": REPORT_SCHEMA_VERSION, **report.to_dict()}
+    return json.dumps(payload, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+
+
+def report_acceptable(report: VerificationReport) -> bool:
+    """True iff the report can be accepted as a valid benchmark result.
+
+    Requires zero violations at every level and every event verified or
+    correctly rejected. Unresolved/insufficient-evidence events and
+    incomplete telemetry keep their distinct statuses in the JSON but
+    still make the report unacceptable (exit-code nuance: inconclusive
+    is not the same as incorrect, yet neither passes automation).
+    """
+    if report.report_violations or report.dataset_hash_matches is False:
+        return False
+    return all(
+        not verdict.violations
+        and verdict.status in (VerdictStatus.VERIFIED, VerdictStatus.REJECTED)
+        for verdict in report.events
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point: ``python -m benchmark.verifier --run-id RUN``.
+
+    Exit codes (frozen): 0 = acceptable report; 1 = report generated but
+    not acceptable (violations, unresolved, insufficient evidence,
+    telemetry gaps, dataset mismatch); 2 = no valid report (bad input,
+    unknown run, contract mismatch, database/env failure).
+    """
+    from flowbench.console import err, out
+    from flowbench.db import (
+        ROLE_CONTROLLER,
+        ROLE_VERIFIER,
+        DatabaseEnvError,
+        ensure_env_loaded,
+        role_dsn,
+    )
+
+    parser = argparse.ArgumentParser(
+        prog="benchmark.verifier",
+        description="Independent FlowBench verifier (verification/v1)",
+    )
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--scenario", default="none")
+    parser.add_argument(
+        "--catalogue",
+        type=Path,
+        default=Path(__file__).resolve().parents[1] / "mockoon" / "catalog" / "domains.json",
+    )
+    parser.add_argument("--output", type=Path, default=None)
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=None,
+        help="manifest JSON file; its hash is checked against the run row",
+    )
+    parser.add_argument(
+        "--persist",
+        action="store_true",
+        help="persist verdicts via a separate controller connection",
+    )
+    parser.add_argument(
+        "--include-receipts",
+        action="store_true",
+        help="read ingest receipts via the controller connection",
+    )
+    parser.add_argument("--max-attempts", type=int, default=3)
+    parser.add_argument("--malformed-max-retries", type=int, default=1)
+    args = parser.parse_args(argv)
+
+    # The JSON report owns stdout; structured logs go to stderr.
+    import sys
+
+    from flowbench.logging import configure_logging
+
+    configure_logging(component="verifier", stream=sys.stderr)
+
+    controller_conn: psycopg.Connection[Any] | None = None
+    try:
+        ensure_env_loaded()
+        catalogue = load_catalogue_domains(args.catalogue)
+        if args.persist or args.include_receipts:
+            controller_conn = psycopg.connect(role_dsn(ROLE_CONTROLLER), autocommit=True)
+        receipts: dict[str, ReceiptState] | None = None
+        if args.include_receipts and controller_conn is not None:
+            with controller_conn.cursor(row_factory=dict_row) as cur:
+                cur.execute(
+                    "SELECT event_id, terminal_status FROM app.ingest_receipts WHERE run_id = %s",
+                    (args.run_id,),
+                )
+                receipts = {
+                    str(r["event_id"]): ReceiptState(
+                        terminal_status=(
+                            str(r["terminal_status"]) if r["terminal_status"] is not None else None
+                        )
+                    )
+                    for r in cur.fetchall()
+                }
+        with psycopg.connect(role_dsn(ROLE_VERIFIER)) as verifier_conn:
+            report = verify_run(
+                verifier_conn,
+                args.run_id,
+                catalogue=catalogue,
+                scenario=args.scenario,
+                retry_budget=RetryBudget(
+                    max_attempts=args.max_attempts,
+                    malformed_max_retries=args.malformed_max_retries,
+                ),
+                receipts=receipts,
+            )
+        if args.manifest is not None:
+            from benchmark.workload import hash_manifest_text
+
+            computed = hash_manifest_text(args.manifest.read_text(encoding="utf-8"))
+            if computed != report.stored_dataset_hash:
+                report = replace(
+                    report,
+                    dataset_hash_matches=False,
+                    report_violations=(
+                        *report.report_violations,
+                        Violation(
+                            code="run_dataset_mismatch",
+                            message="manifest file hash does not match run row",
+                            expected=computed,
+                            actual=report.stored_dataset_hash,
+                        ),
+                    ),
+                )
+            else:
+                report = replace(report, dataset_hash_matches=True)
+        if args.persist and controller_conn is not None:
+            persist_verdicts(controller_conn, report)
+    except (VerifierInputError, DatabaseEnvError, OSError, ValueError, psycopg.Error) as exc:
+        err(json.dumps({"error": str(exc), "exit_code": 2}, sort_keys=True))
+        return 2
+    finally:
+        if controller_conn is not None:
+            controller_conn.close()
+
+    payload = canonical_report_json(report)
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(payload, encoding="utf-8")
+    else:
+        out(payload, end="")
+    return 0 if report_acceptable(report) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 18 |
+| Completed | 19 |
 | In progress | 0 |
-| Remaining | 48 |
+| Remaining | 47 |
 | Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **4.3 Verifier CLI + JSON output** |
-| Last commit | task 4.2 — verifier adversarial detection tests |
+| Next task | **3.5 Deterministic fault engine** (dependency-ready; 4.3 interface frozen) |
+| Last commit | task 4.3 — verifier CLI + verification/v1 output |
 
 Milestones:
 
@@ -578,9 +578,11 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: INTEGRATION.
   - Depends: 4.1.
 
-- [ ] **4.3 Verifier CLI + JSON output**
+- [x] **4.3 Verifier CLI + JSON output** — ✅ DONE
   - Scope: `python -m benchmark.verifier --run-id`; schema `verification/v1`.
-  - Acceptance: deterministic output; non-zero exit on violations; schema validated.
+  - Delivered: CLI in `benchmark/verifier.py` (`main`, `canonical_report_json`, `report_acceptable`), committed strict schema `benchmark/verification-v1.schema.json`, `tests/test_verifier_cli.py` (4 tests: exit-code matrix, schema validation, byte determinism, manifest check, persist boundary).
+  - Frozen exit codes: 0 = acceptable (all verified/correctly rejected, no violations); 1 = report generated but not acceptable (mismatched/unresolved/insufficient/telemetry gaps/dataset mismatch — statuses preserved distinctly in JSON); 2 = no valid report (unknown run, contract mismatch, bad catalogue, DB/env failure; error JSON on stderr). Logs routed to stderr so stdout carries only canonical JSON; `--output`, `--manifest` (hash check), `--include-receipts`, `--persist` (separate controller connection) supported.
+  - Evidence (2026-12-05): valid run exits 0 with byte-identical output across repeated runs and validates against the committed schema; corrupted/insufficient runs exit 1 with distinguishable statuses; missing run exits 2; tampered manifest exits 1 with dataset_hash_matches=false. 282 unit + 49 integration overall.
   - Test phase: INTEGRATION.
   - Depends: 4.2.
 
@@ -909,3 +911,4 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 3.4 completed: call logging & Mockoon log ingestion. Migration 0007 adds source-uuid dedupe + execution/configured-latency columns; controller-side ingestion pages Mockoon admin logs idempotently (proven against a known 7-request set, re-ingest inserts 0); CRM middleware self-logs with observed durations; server-side fault taxonomy only. 282 unit + 28 integration overall. Next per direction: 4.1 verifier core (3.5 fault engine remains dependency-ready). |
 | 2026-12-05 | Task 4.1 completed: independent verifier core. Read-only reconciliation of workload, CRM records/audit, and simulator request logs against the 1.3 oracle + catalogue-paired enrichment; audit replay via shared decide() mapping; five verdict statuses with business/audit/telemetry dimensions; verdict persistence via controller connection. 10 integration tests green. |
 | 2026-12-05 | Task 4.2 completed: verifier adversarial detection. Seven corruption classes added (duplicate create, wrong qualification, incomplete enrichment, unexpected side effect surfaced at report level, false success/impostor winner, missing audit write, cross-run leakage, unavailable-enrichment false success); every corruption flips the verdict with a named violation. 17 verifier tests green (282 unit + 45 integration overall). |
+| 2026-12-05 | Task 4.3 completed: verifier CLI + verification/v1. Canonical byte-stable JSON (schema_versioned, strict committed schema validated in tests), frozen exit codes 0/1/2 distinguishing acceptable / not-acceptable / no-report, manifest-hash checking, optional receipt evidence and controller-side persistence. Independent-consumer standard met: acceptability, every violation, and statuses are decidable from the JSON alone. 282 unit + 49 integration overall. |
