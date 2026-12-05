@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 14 |
+| Completed | 15 |
 | In progress | 0 |
-| Remaining | 52 |
+| Remaining | 51 |
 | Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **3.2 CRM simulator (custom, stateful)** (0.6 remains open) |
-| Last commit | task 3.1 — Mockoon spike (fallback adopted) |
+| Next task | **3.4 Call logging & Mockoon log ingestion** (3.3 notification stub is optional, remains open) |
+| Last commit | task 3.2 — stateful CRM simulator |
 
 Milestones:
 
@@ -134,6 +134,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D75 | Golden fixtures are hand-authored, never regenerated | Mutation evidence mutates in-memory copies or monkeypatched constants only; regenerating expectations from the code under test is forbidden. Cross-process `PYTHONHASHSEED` runs pin serialization determinism. | A golden file produced by the implementation it tests proves nothing; independent expectations are what make 1.1–1.3 a contract rather than a snapshot. |
 | D76 | Distinct events + delivery flags; event-level base outcomes | `bench.workload_events` PK `(run_id, event_id)` forbids duplicate rows, so `duplicate_delivery_pct` flags valid distinct events with `deliveries=2` in the manifest. Base outcomes freeze validity + normalized event (`base-outcome/v1`); enriched expectations finalize under D23 with observed enrichment (3.1 catalogue pending). SplitMix64 sampling replaces `random` for cross-version byte stability. | The schema made the original "duplicate rows" reading impossible; delivery flags preserve the experiment without corrupting identity, and event-level base outcomes avoid inventing catalogue data the generator does not own. |
 | D77 | Mockoon fallback: regular routes per domain | CRUD bucket serving did not engage from hand-authored env files on mockoon/cli:9.11.0 (7 variants, empty 200s, buckets parsed). Production shape: generated regular route per catalogue domain (exact frozen payloads) + header-rule responses for faults. | The spike gate existed to decide this empirically; regular routes use only core documented features (rules, latency, logs) all proven live, and exact payloads avoid the CRUD `id`-field contract friction entirely. |
+| D78 | CRM winner by business time, applied transactionally | `(received_at, event_id)` decides; `SELECT … FOR UPDATE` per (run_id, business_key) serializes races; audit row written in the same transaction for every decision incl. rejections. | Arrival-order wins would make outcomes scheduling-dependent and unreproducible; business-time LWW plus atomic audit gives deterministic convergence with a complete evidence trail. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -526,9 +527,11 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: INTEGRATION.
   - Depends: 0.3, 1.3.
 
-- [ ] **3.2 CRM simulator (custom, stateful)**
+- [x] **3.2 CRM simulator (custom, stateful)** — ✅ DONE
   - Scope: `POST /crm/upsert` (last-write-wins by `received_at`, tie `event_id`; `409` stale), `GET /crm/{business_key}`, `GET /health`; writes `sim.crm_records` + `sim.crm_audit_log`; correlation headers.
-  - Acceptance: two upserts → one row, two audit entries; stale write rejected; wrong key → separate row (verifier catches); health works.
+  - Delivered: `simulator/crm/` (pure `decide()` core in `service.py`, FastAPI app in `app.py`), `simulator/Dockerfile`, `crm` compose service (loopback 18100, sim-role DSN, healthcheck), `docs/operations/crm-simulator.md`, decision + integration tests (11).
+  - Semantics (D78): winner by `(received_at, event_id)` business time — never arrival order — applied transactionally per key; exact redelivery → idempotent 200 `duplicate`; same identity/different payload → 409 `conflicting_duplicate`; smaller key → 409 `stale_write` with no state change. Every attempt appends one audit row in the same transaction; run isolation on every read/write with DB uniqueness backstop. Logs carry correlation fields and key hashes only, never raw business keys/payloads.
+  - Evidence (2026-12-05): two upserts → one row + two audit entries; stale rejected without modification; wrong key separate row; live container probe (health/create/stale/read-back, zero raw keys in logs). 275 unit + 26 integration overall after full gate run.
   - Test phase: INTEGRATION.
   - Depends: 0.4.
 
@@ -895,3 +898,4 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 2.1 completed: deterministic workload generator. SplitMix64-seeded generation (byte-identical manifests across machines/versions), round-half-up counts within ±1 event, repeat leads sharing normalized email with later `received_at`, invalid events via rotating mutations, duplicate deliveries as delivery flags on distinct events (schema PK forbids duplicate rows), `base-outcome/v1` records, manifest JSON + `bench.workload_events` persistence. 11 unit + 1 integration tests green (259 + 15 overall). |
 | 2026-12-05 | Task 2.2 completed: dataset manifest hash. SHA-256 over canonical manifest bytes (contract version included), recorded on `bench.benchmark_runs.dataset_hash`; `assert_run_matches_dataset` refuses unknown runs, version mismatches, and hash mismatches. Small-profile golden hash pinned; tamper detection and cross-process hash-seed stability tested. 262 unit + 16 integration overall. |
 | 2026-12-05 | Task 3.1 completed: Mockoon spike gate passed via documented fallback. Deterministic per-domain enrichment, event+attempt-targeted 429 rules, malformed/slow probes, ingestible transaction logs, restart determinism, and scenario-env switching all proven live on mockoon/cli:9.11.0 (`scripts/mockoon_spike_probe.py` 6/6). CRUD bucket serving never engaged from hand-authored env files (7 variants); regular routes per domain adopted (D77). 12 spike tests green (268 unit + 22 integration overall). |
+| 2026-12-05 | Task 3.2 completed: stateful CRM simulator. FastAPI service on the sim schema: transactional last-write-wins by (received_at, event_id), idempotent duplicate handling, conflicting-duplicate and stale 409s with zero state change, per-attempt audit rows, run-isolated read-back, structured correlation logging without raw keys/PII. Compose service healthy; 11 new tests (decision unit + real-PostgreSQL integration). |

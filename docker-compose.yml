@@ -203,6 +203,38 @@ services:
     networks:
       - flowbench
 
+  crm:
+    # Stateful CRM simulator (task 3.2): the only writer of sim.* tables.
+    # Connects downstream as flowbench_sim; see docs/operations/crm-simulator.md.
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    image: flowbench-crm:0.1.0
+    container_name: flowbench-crm
+    environment:
+      CRM_DATABASE_URL: postgresql://flowbench_sim:${FLOWBENCH_SIM_PASSWORD:?set FLOWBENCH_SIM_PASSWORD in .env}@postgres:5432/flowbench
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${CRM_PORT:-18100}:8100"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import urllib.request,sys;
+          sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=5).status == 200 else 1)"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    mem_limit: 512m
+    cpus: 0.5
+    restart: unless-stopped
+    networks:
+      - flowbench
+
 networks:
   flowbench:
     name: flowbench

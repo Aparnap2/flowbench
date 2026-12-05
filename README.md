@@ -85,6 +85,7 @@ reports/              generated JSON/Markdown reports (samples committed)
 - [`docs/operations/ci.md`](./docs/operations/ci.md) — CI jobs, local parity, required checks
 - [`docs/contract.md`](./docs/contract.md) — frozen `lead-crm/v1` event contract, taxonomy, canonical hashing
 - [`docs/operations/workload.md`](./docs/operations/workload.md) — deterministic dataset generation and manifest semantics
+- [`docs/operations/crm-simulator.md`](./docs/operations/crm-simulator.md) — CRM upsert/read-back contract, last-write-wins, audit semantics
 
 ## Data and security
 

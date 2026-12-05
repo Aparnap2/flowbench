@@ -1,0 +1,328 @@
+"""Stateful CRM simulator (task 3.2).
+
+``POST /crm/upsert`` applies deterministic last-write-wins by
+``(received_at, event_id)`` (D27) against ``sim.crm_records`` with
+``UNIQUE(run_id, business_key)`` (D10); every attempt — including stale
+rejections and duplicates — appends to ``sim.crm_audit_log`` in the same
+transaction. ``GET /crm/{business_key}`` is the implementation read-back
+path (B4). The service connects only as ``flowbench_sim``; it has no
+access to ``bench`` or ``app`` schemas (B2).
+
+Frozen semantics are documented in ``docs/operations/crm-simulator.md``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from typing import Any
+
+import psycopg
+from fastapi import FastAPI, Header, Request
+from fastapi.responses import JSONResponse
+from flowbench.contract.version import CONTRACT_VERSION
+from flowbench.logging import configure_logging, correlate, from_headers, get_logger
+from psycopg.types.json import Jsonb
+from psycopg_pool import ConnectionPool
+from pydantic import BaseModel, ConfigDict, field_validator
+
+from simulator.crm.service import AcceptedRow, Decision, decide
+
+log = get_logger("crm-simulator")
+
+_OPERATION = {
+    Decision.CREATE: "create",
+    Decision.UPDATE: "update",
+    Decision.DUPLICATE: "duplicate",
+    Decision.STALE: "reject",
+    Decision.CONFLICT: "reject",
+}
+_OUTCOME = {
+    Decision.CREATE: "created",
+    Decision.UPDATE: "updated",
+    Decision.DUPLICATE: "duplicate",
+    Decision.STALE: "stale_write",
+    Decision.CONFLICT: "conflicting_duplicate",
+}
+
+
+class UpsertRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    business_key: str
+    event_id: str
+    received_at: datetime
+    record: dict[str, Any]
+
+    @field_validator("received_at", mode="after")
+    @classmethod
+    def _require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            raise ValueError("received_at must carry a UTC offset")
+        return value.astimezone(UTC)
+
+
+def _normalize_key(value: str) -> str:
+    return value.strip().casefold()
+
+
+def _hash_key(business_key: str) -> str:
+    return hashlib.sha256(business_key.encode("utf-8")).hexdigest()[:12]
+
+
+def _iso(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def create_app(dsn: str | None = None) -> FastAPI:
+    """Build the CRM simulator app. ``dsn`` defaults to CRM_DATABASE_URL."""
+    configure_logging(component="crm-simulator")
+    resolved = dsn or os.environ.get("CRM_DATABASE_URL") or ""
+    pool: ConnectionPool | None = (
+        ConnectionPool(resolved, min_size=1, max_size=8, open=False) if resolved else None
+    )
+    app = FastAPI(title="FlowBench CRM Simulator", version="0.1.0")
+
+    @app.on_event("startup")
+    def _open_pool() -> None:
+        if pool is not None and pool.closed:
+            pool.open()
+
+    @app.on_event("shutdown")
+    def _close_pool() -> None:
+        if pool is not None and not pool.closed:
+            pool.close()
+
+    @contextmanager
+    def _conn() -> Iterator[psycopg.Connection[Any]]:
+        if pool is None:
+            raise RuntimeError("database_not_configured")
+        with pool.connection() as conn:
+            yield conn
+
+    def _selected(cur: psycopg.Cursor[Any], run_id: str, business_key: str) -> AcceptedRow | None:
+        cur.execute(
+            """
+            SELECT event_id, received_at, record_data FROM sim.crm_records
+            WHERE run_id = %s AND business_key = %s FOR UPDATE
+            """,
+            (run_id, business_key),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return None
+        return AcceptedRow(event_id=str(row[0]), received_at=row[1], record=dict(row[2]))
+
+    @app.get("/health")
+    def health() -> JSONResponse:
+        if pool is None:
+            return JSONResponse(
+                status_code=503,
+                content={"status": "error", "detail": "database_not_configured"},
+            )
+        try:
+            with _conn() as conn:
+                conn.execute("SELECT 1")
+        except Exception:
+            return JSONResponse(
+                status_code=503, content={"status": "error", "detail": "database_down"}
+            )
+        return JSONResponse(
+            content={
+                "status": "ok",
+                "service": "crm-simulator",
+                "contract_version": CONTRACT_VERSION,
+                "database": "ok",
+            }
+        )
+
+    @app.post("/crm/upsert")
+    def upsert(
+        payload: UpsertRequest,
+        request: Request,
+        run_id: str = Header(alias="X-FlowBench-Run-Id"),
+        attempt: int = Header(default=1, alias="X-FlowBench-Attempt"),
+    ) -> JSONResponse:
+        business_key = _normalize_key(payload.business_key)
+        event_id = payload.event_id.strip()
+        if not business_key:
+            return JSONResponse(status_code=422, content={"error": "invalid_business_key"})
+        if not event_id:
+            return JSONResponse(status_code=422, content={"error": "invalid_event_id"})
+        if attempt < 1:
+            return JSONResponse(status_code=422, content={"error": "invalid_attempt"})
+        received_at = payload.received_at.astimezone(UTC)
+        record = payload.record
+
+        fields = from_headers(request.headers)
+        fields["attempt"] = attempt
+        with correlate(**fields):
+            try:
+                with _conn() as conn, conn.transaction(), conn.cursor() as cur:
+                    existing = _selected(cur, run_id, business_key)
+                    decision = decide(
+                        existing,
+                        event_id=event_id,
+                        received_at=received_at,
+                        record=record,
+                    )
+                    if decision is Decision.CREATE:
+                        cur.execute(
+                            """
+                            INSERT INTO sim.crm_records
+                                (run_id, business_key, event_id, record_data,
+                                 received_at, accepted_event_id, accepted_received_at)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s)
+                            """,
+                            (
+                                run_id,
+                                business_key,
+                                event_id,
+                                Jsonb(record),
+                                received_at,
+                                event_id,
+                                received_at,
+                            ),
+                        )
+                        accepted = AcceptedRow(event_id, received_at, dict(record))
+                    elif decision is Decision.UPDATE:
+                        cur.execute(
+                            """
+                            UPDATE sim.crm_records
+                            SET record_data = %s, event_id = %s, received_at = %s,
+                                accepted_event_id = %s, accepted_received_at = %s,
+                                updated_at = now()
+                            WHERE run_id = %s AND business_key = %s
+                            """,
+                            (
+                                Jsonb(record),
+                                event_id,
+                                received_at,
+                                event_id,
+                                received_at,
+                                run_id,
+                                business_key,
+                            ),
+                        )
+                        accepted = AcceptedRow(event_id, received_at, dict(record))
+                    else:
+                        assert existing is not None
+                        accepted = existing
+
+                    cur.execute(
+                        """
+                        INSERT INTO sim.crm_audit_log
+                            (run_id, business_key, event_id, operation, outcome,
+                             attempt, request_payload, observed_state)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (
+                            run_id,
+                            business_key,
+                            event_id,
+                            _OPERATION[decision],
+                            _OUTCOME[decision],
+                            attempt,
+                            Jsonb(
+                                {
+                                    "business_key": business_key,
+                                    "event_id": event_id,
+                                    "received_at": _iso(received_at),
+                                    "record": record,
+                                }
+                            ),
+                            Jsonb(
+                                {
+                                    "event_id": accepted.event_id,
+                                    "received_at": _iso(accepted.received_at),
+                                    "record": accepted.record,
+                                }
+                            ),
+                        ),
+                    )
+            except RuntimeError as exc:
+                if str(exc) == "database_not_configured":
+                    return JSONResponse(
+                        status_code=503, content={"error": "database_not_configured"}
+                    )
+                raise
+            except psycopg.Error:
+                log.exception(
+                    "crm.upsert.database_error", business_key_hash=_hash_key(business_key)
+                )
+                return JSONResponse(status_code=503, content={"error": "database_error"})
+
+            log.info(
+                "crm.upsert.decided",
+                decision=decision.value,
+                business_key_hash=_hash_key(business_key),
+            )
+            if decision in (Decision.STALE, Decision.CONFLICT):
+                return JSONResponse(
+                    status_code=409,
+                    content={
+                        "error": _OUTCOME[decision],
+                        "business_key": business_key,
+                        "accepted_event_id": accepted.event_id,
+                        "accepted_received_at": _iso(accepted.received_at),
+                    },
+                )
+            return JSONResponse(
+                content={
+                    "status": _OUTCOME[decision],
+                    "business_key": business_key,
+                    "event_id": accepted.event_id,
+                    "received_at": _iso(accepted.received_at),
+                }
+            )
+
+    @app.get("/crm/{business_key}")
+    def read_back(business_key: str, request: Request, run_id: str) -> JSONResponse:
+        key = _normalize_key(business_key)
+        fields = from_headers(request.headers)
+        with correlate(**fields):
+            try:
+                with _conn() as conn, conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        SELECT event_id, received_at, accepted_event_id,
+                               accepted_received_at, record_data
+                        FROM sim.crm_records
+                        WHERE run_id = %s AND business_key = %s
+                        """,
+                        (run_id, key),
+                    )
+                    row = cur.fetchone()
+            except RuntimeError as exc:
+                if str(exc) == "database_not_configured":
+                    return JSONResponse(
+                        status_code=503, content={"error": "database_not_configured"}
+                    )
+                raise
+            except psycopg.Error:
+                log.exception("crm.read.database_error", business_key_hash=_hash_key(key))
+                return JSONResponse(status_code=503, content={"error": "database_error"})
+            if row is None:
+                return JSONResponse(
+                    status_code=404,
+                    content={"error": "not_found", "business_key": key, "run_id": run_id},
+                )
+            return JSONResponse(
+                content={
+                    "run_id": run_id,
+                    "business_key": key,
+                    "event_id": str(row[0]),
+                    "received_at": _iso(row[1]),
+                    "accepted_event_id": str(row[2]),
+                    "accepted_received_at": _iso(row[3]),
+                    "record": dict(row[4]),
+                }
+            )
+
+    return app
+
+
+app = create_app()
