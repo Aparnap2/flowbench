@@ -52,9 +52,15 @@ Run Mockoon with `--log-transactions`. The controller pages
 Mockoon logs do not include a duration; configured latency and authoritative
 end-to-end latency cover performance measurement.
 
-## Spike requirement
+## Spike requirement — RESOLVED 2026-12-05 (fallback adopted)
 
-Before any dependent task, prove on the pinned image
-(`mockoon/cli:9.11.0`) that a data-bucket CRUD route plus additional rule
-responses and latency behave as documented. Fallback if rules cannot be layered
-on the CRUD route: generate one regular route per catalogue domain.
+Proved on the pinned image (`mockoon/cli:9.11.0`): deterministic catalogue
+responses (identical across restarts), header-rule 429 targeting
+event+attempt, malformed bodies, observable configured latency, honest
+404s, and ingestible transaction logs with distinguishable attempts.
+
+Data-bucket CRUD serving did **not** engage from hand-authored environment
+files (7 variants probed, all empty 200s), so the documented fallback is
+in production shape: **one regular route per catalogue domain** generated
+from `catalog/domains.json` by `scripts/build_mockoon_env.py`, with rule
+responses layered per route. Full evidence: `docs/operations/mockoon-spike.md`.

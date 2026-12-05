@@ -1,0 +1,14 @@
+[
+  {"domain": "acme.example", "industry": "finance", "company_size": "mid", "confidence": 0.92},
+  {"domain": "riverstone.example", "industry": "healthcare", "company_size": "smb", "confidence": 0.87},
+  {"domain": "bluepeak.example", "industry": "software", "company_size": "mid", "confidence": 0.95},
+  {"domain": "competitor.example", "industry": "competitor", "company_size": "mid", "confidence": 0.99},
+  {"domain": "globex.example", "industry": "manufacturing", "company_size": "enterprise", "confidence": 0.88},
+  {"domain": "initech.example", "industry": "retail", "company_size": "smb", "confidence": 0.42},
+  {"domain": "umbrella.example", "industry": "insurance", "company_size": "enterprise", "confidence": 0.35},
+  {"domain": "hooli.example", "industry": "technology", "company_size": "mid", "confidence": 0.5},
+  {"domain": "piedpiper.example", "industry": "technology", "company_size": "smb", "confidence": 0.49},
+  {"domain": "stark.example", "industry": "energy", "company_size": "mid", "confidence": 0.76},
+  {"domain": "wayne.example", "industry": "finance", "company_size": "enterprise", "confidence": 0.91},
+  {"domain": "cyberdyne.example", "industry": "software", "company_size": "smb", "confidence": 0.63}
+]

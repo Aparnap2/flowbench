@@ -1,0 +1,1801 @@
+{
+  "callbacks": [],
+  "cors": true,
+  "data": [],
+  "endpointPrefix": "",
+  "folders": [],
+  "headers": [
+    {
+      "key": "Content-Type",
+      "value": "application/json"
+    }
+  ],
+  "hostname": "",
+  "lastMigration": 33,
+  "latency": 0,
+  "name": "flowbench-enrichment-none",
+  "port": 8080,
+  "proxyHost": "",
+  "proxyMode": false,
+  "proxyRemovePrefix": false,
+  "proxyReqHeaders": [],
+  "proxyResHeaders": [],
+  "rootChildren": [
+    {
+      "type": "route",
+      "uuid": "25ad61e9-d557-5eea-afbd-723cddcd3fd1"
+    },
+    {
+      "type": "route",
+      "uuid": "f6be3547-f026-51b4-a33d-61499683d83e"
+    },
+    {
+      "type": "route",
+      "uuid": "020e6992-0fe1-5c78-890b-fbab1ec064e8"
+    },
+    {
+      "type": "route",
+      "uuid": "9ee6fb9d-1c53-5b55-8565-70b976e0188b"
+    },
+    {
+      "type": "route",
+      "uuid": "f56422bb-6055-5df4-a267-4ff45e10f76d"
+    },
+    {
+      "type": "route",
+      "uuid": "7b2dc792-8429-5174-ac99-8f34d76a2875"
+    },
+    {
+      "type": "route",
+      "uuid": "4271e43f-7d1b-5ba5-a068-9aaaa36c776b"
+    },
+    {
+      "type": "route",
+      "uuid": "7321bc0f-3a55-57b4-afef-83ff5a8fcbdb"
+    },
+    {
+      "type": "route",
+      "uuid": "3328bf9d-8fce-5686-90c6-b03635e377c8"
+    },
+    {
+      "type": "route",
+      "uuid": "125ddf23-bdfb-5a05-a42b-839ea11fb2cf"
+    },
+    {
+      "type": "route",
+      "uuid": "2baeba13-7995-53c5-8289-219ea972e36a"
+    },
+    {
+      "type": "route",
+      "uuid": "d55bb14a-6aa4-5654-940d-0cbd2fabf881"
+    }
+  ],
+  "routes": [
+    {
+      "documentation": "Fixed catalogue enrichment for acme.example.",
+      "endpoint": "enrich/acme.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.92, \"domain\": \"acme.example\", \"industry\": \"finance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "acme.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "289b884e-a4ed-51fd-b465-224c3469db5a"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "acme.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "f94d4af2-f900-5e80-bdb1-27c57fa33479"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "acme.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "b8d7a44f-f2b1-56e3-a403-491f148372f0"
+        },
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.92, \"domain\": \"acme.example\", \"industry\": \"finance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "acme.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "9ced8cdf-d97e-506c-b6cb-6ae3df2938d5"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "25ad61e9-d557-5eea-afbd-723cddcd3fd1"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for riverstone.example.",
+      "endpoint": "enrich/riverstone.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.87, \"domain\": \"riverstone.example\", \"industry\": \"healthcare\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "riverstone.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "fb9791a6-72ee-5178-b887-e644cb12b568"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "riverstone.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "6a2579e5-59ae-527c-a034-7b03eaffda1c"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "riverstone.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "b3d52acc-eabf-5ec7-a6ea-aadbde8b227f"
+        },
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.87, \"domain\": \"riverstone.example\", \"industry\": \"healthcare\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "riverstone.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "500064ec-e8db-5f9f-af5f-90a05476c1fa"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "f6be3547-f026-51b4-a33d-61499683d83e"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for bluepeak.example.",
+      "endpoint": "enrich/bluepeak.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.95, \"domain\": \"bluepeak.example\", \"industry\": \"software\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "bluepeak.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "92172cc5-ebd5-56d1-8c3b-78d0010762c8"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "bluepeak.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "0c2136d2-cbe5-550d-b379-c1521e7569d7"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "bluepeak.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "aa8da34a-6d5f-5d1a-ad89-e241fd6b60f6"
+        },
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.95, \"domain\": \"bluepeak.example\", \"industry\": \"software\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "bluepeak.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "b7ebf599-2f8b-5e9d-b206-d4e81dc2ff81"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "020e6992-0fe1-5c78-890b-fbab1ec064e8"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for competitor.example.",
+      "endpoint": "enrich/competitor.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.99, \"domain\": \"competitor.example\", \"industry\": \"competitor\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "competitor.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "65289534-991c-50cd-a230-4cd37db38ba9"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "competitor.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "5edefa8e-d713-512a-88f9-0d3be247b39b"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "competitor.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "ba4c1b8f-5833-523d-87ce-ecacadcb46b4"
+        },
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.99, \"domain\": \"competitor.example\", \"industry\": \"competitor\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "competitor.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "6fef05af-f598-59a0-a524-d70298c56bd5"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "9ee6fb9d-1c53-5b55-8565-70b976e0188b"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for globex.example.",
+      "endpoint": "enrich/globex.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.88, \"domain\": \"globex.example\", \"industry\": \"manufacturing\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "globex.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "e291c86d-2807-5b2b-a1c7-67ab9a9820ab"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "globex.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "2e7fff6a-6e3e-51a8-9d53-3217e44acf7e"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "globex.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "47ea8990-dbc4-5290-8667-0b85b75f8049"
+        },
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.88, \"domain\": \"globex.example\", \"industry\": \"manufacturing\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "globex.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "2f2f5072-73df-5c7d-b4dc-1ee2d354ef43"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "f56422bb-6055-5df4-a267-4ff45e10f76d"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for initech.example.",
+      "endpoint": "enrich/initech.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.42, \"domain\": \"initech.example\", \"industry\": \"retail\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "initech.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "314e9a19-deeb-5092-aeac-d01d6f0e87a5"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "initech.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "d2d23ab5-d636-5b02-a960-c1ffb1205648"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "initech.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "4df20330-87ac-568a-b804-5f05ac251ee2"
+        },
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.42, \"domain\": \"initech.example\", \"industry\": \"retail\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "initech.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "2aa267f4-583a-5d6f-93a8-cdb01c51a528"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "7b2dc792-8429-5174-ac99-8f34d76a2875"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for umbrella.example.",
+      "endpoint": "enrich/umbrella.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.35, \"domain\": \"umbrella.example\", \"industry\": \"insurance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "umbrella.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "77594822-4159-5e1b-8bf7-3c9c142b6066"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "umbrella.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "a26b0241-3a57-5777-9015-04907f6c78d2"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "umbrella.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "3dab6147-8e50-5bea-b90e-25af0be7beb8"
+        },
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.35, \"domain\": \"umbrella.example\", \"industry\": \"insurance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "umbrella.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "210b3c5f-51f7-5757-af75-69ef52448764"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "4271e43f-7d1b-5ba5-a068-9aaaa36c776b"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for hooli.example.",
+      "endpoint": "enrich/hooli.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.5, \"domain\": \"hooli.example\", \"industry\": \"technology\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "hooli.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "275f32e8-6540-5588-8e43-c5a0ac801d6b"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "hooli.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "dd189f68-40aa-5796-b375-3e51a5894523"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "hooli.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "5db53d8c-529d-59fe-82b3-809ca750338f"
+        },
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.5, \"domain\": \"hooli.example\", \"industry\": \"technology\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "hooli.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "69ff56b9-820e-5e49-88a6-e8a16972a8a9"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "7321bc0f-3a55-57b4-afef-83ff5a8fcbdb"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for piedpiper.example.",
+      "endpoint": "enrich/piedpiper.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.49, \"domain\": \"piedpiper.example\", \"industry\": \"technology\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "piedpiper.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "c5eaaab4-fa58-5149-8b6b-f88edfc524c6"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "piedpiper.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "af2d5958-14e6-5960-957f-d4d694a7cec2"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "piedpiper.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "38ff3461-ef7e-5c7c-b1b6-f6dd7f355b2f"
+        },
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.49, \"domain\": \"piedpiper.example\", \"industry\": \"technology\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "piedpiper.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "6d435e0a-e572-52e3-8c3b-cb8dc5a1a625"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "3328bf9d-8fce-5686-90c6-b03635e377c8"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for stark.example.",
+      "endpoint": "enrich/stark.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.76, \"domain\": \"stark.example\", \"industry\": \"energy\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "stark.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "0689fd11-21d6-560e-8a72-a61f18416dcc"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "stark.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "5c8a8b59-b90f-593b-97c5-c6a5251b4445"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "stark.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "ca10e71a-05c0-57f9-add0-ab1e1f33ded0"
+        },
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.76, \"domain\": \"stark.example\", \"industry\": \"energy\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "stark.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "14a611cf-14d3-574e-8134-b341d6f300e4"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "125ddf23-bdfb-5a05-a42b-839ea11fb2cf"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for wayne.example.",
+      "endpoint": "enrich/wayne.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.91, \"domain\": \"wayne.example\", \"industry\": \"finance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "wayne.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "f02cc5f5-bce5-584a-b28f-de0dbfc068ec"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "wayne.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "3a3c7909-41a7-5554-b795-f2eacf3d4089"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "wayne.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "872a554c-bcd5-5a64-8242-a7c1fcfbd7cc"
+        },
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.91, \"domain\": \"wayne.example\", \"industry\": \"finance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "wayne.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "7de52777-f50f-5f8e-a7ad-bd53fb305509"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "2baeba13-7995-53c5-8289-219ea972e36a"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for cyberdyne.example.",
+      "endpoint": "enrich/cyberdyne.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.63, \"domain\": \"cyberdyne.example\", \"industry\": \"software\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "cyberdyne.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "247d668c-3e3c-50f1-9d12-fd39dc6f6858"
+        },
+        {
+          "body": "{\"error\": \"rate_limited\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Retry-After",
+              "value": "1"
+            }
+          ],
+          "label": "cyberdyne.example:rate-limited",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "rate-limit-spike"
+            },
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^[12]$"
+            }
+          ],
+          "rulesOperator": "AND",
+          "sendFileAsBody": false,
+          "statusCode": 429,
+          "uuid": "fdab87c9-2fdf-5ac5-8117-df47ca894eb8"
+        },
+        {
+          "body": "not-json{{{",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": true,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "cyberdyne.example:malformed-spike",
+          "latency": 0,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "malformed-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "8aa87421-8dab-5c00-9180-e7ef4703298c"
+        },
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.63, \"domain\": \"cyberdyne.example\", \"industry\": \"software\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "cyberdyne.example:slow-spike",
+          "latency": 1500,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Scenario",
+              "operator": "equals",
+              "target": "header",
+              "value": "slow-spike"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "39eee0f3-651b-5997-ba7e-45a055b8ed87"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "d55bb14a-6aa4-5654-940d-0cbd2fabf881"
+    }
+  ],
+  "tlsOptions": {
+    "caPath": "",
+    "certPath": "",
+    "enabled": false,
+    "keyPath": "",
+    "passphrase": "",
+    "pfxPath": "",
+    "type": "CERT"
+  },
+  "uuid": "9b747437-421c-518c-9110-0ec8c2f6bdf3"
+}

@@ -167,6 +167,42 @@ services:
       retries: 40
       start_period: 60s
 
+  mockoon:
+    # Enrichment simulator only (D35). Pinned; see mockoon/README.md and
+    # docs/operations/mockoon-spike.md for the capability evidence.
+    image: mockoon/cli:9.11.0
+    container_name: flowbench-mockoon
+    command:
+      - "-d"
+      - "/data/none.json"
+      - "-p"
+      - "8080"
+      - "-t"
+      - "--max-transaction-logs"
+      - "1000"
+      - "--admin-api-token"
+      - "${MOCKOON_ADMIN_API_TOKEN:-flowbench-local-admin-token}"
+    ports:
+      - "127.0.0.1:${MOCKOON_PORT:-18080}:8080"
+    volumes:
+      - ./mockoon/environments:/data:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "fetch('http://127.0.0.1:8080/enrich/acme.example')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))"
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    mem_limit: 256m
+    cpus: 0.5
+    restart: unless-stopped
+    networks:
+      - flowbench
+
 networks:
   flowbench:
     name: flowbench
