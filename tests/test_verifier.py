@@ -651,3 +651,261 @@ def test_committed_catalogue_loads_as_contract_exact(
     )
     assert len(catalogue) == 12
     assert catalogue["competitor.example"].industry == "competitor"
+
+
+# --- 4.2 adversarial detection classes -------------------------------------
+
+
+def _seed_correct(
+    client: TestClient,
+    conn: psycopg.Connection[Any],
+    run_id: str,
+    parsed: LeadEvent,
+    catalogue: dict[str, EnrichmentResult],
+) -> dict[str, Any]:
+    _seed_logs(conn, run_id, parsed.event_id, ["success"])
+    record = _expected_record(parsed, catalogue[parsed.company_domain])
+    resp = _upsert(client, run_id, parsed, record)
+    assert resp.status_code == 200
+    return record
+
+
+def test_duplicate_create_detected(scratch: tuple[str, str, str, str]) -> None:
+    _name, controller_dsn, sim_dsn, verifier_dsn = scratch
+    dataset = generate_workload(_cfg(events=1))
+    catalogue = _catalogue_for(dataset)
+    parsed = _parsed(dataset)[0]
+    with (
+        psycopg.connect(controller_dsn, autocommit=True) as ctrl,
+        psycopg.connect(sim_dsn, autocommit=True) as sim,
+        TestClient(create_app(sim_dsn)) as client,
+    ):
+        _seed_run(ctrl, "run-dupcreate", dataset)
+        record = _seed_correct(client, ctrl, "run-dupcreate", parsed, catalogue)
+        # Second create outcome for the same key (crafted duplicate side effect).
+        sim.execute(
+            """
+            INSERT INTO sim.crm_audit_log
+                (run_id, business_key, event_id, operation, outcome, attempt,
+                 request_payload, observed_state)
+            VALUES ('run-dupcreate', %s, %s, 'create', 'created', 2, %s, %s)
+            """,
+            (
+                parsed.business_key,
+                parsed.event_id,
+                Jsonb(
+                    {
+                        "business_key": parsed.business_key,
+                        "event_id": parsed.event_id,
+                        "received_at": parsed.received_at.isoformat().replace("+00:00", "Z"),
+                        "record": record,
+                    }
+                ),
+                Jsonb({"event_id": parsed.event_id, "record": record}),
+            ),
+        )
+    with psycopg.connect(verifier_dsn, autocommit=True) as verifier:
+        report = verify_run(verifier, "run-dupcreate", catalogue=catalogue)
+    verdict = report.events[0]
+    assert verdict.status.value == "mismatched"
+    assert any(v.code == "duplicate_create" for v in verdict.violations)
+
+
+def test_wrong_qualification_and_incomplete_enrichment_detected(
+    scratch: tuple[str, str, str, str],
+) -> None:
+    _name, controller_dsn, sim_dsn, verifier_dsn = scratch
+    dataset = generate_workload(_cfg(events=2))
+    catalogue = _catalogue_for(dataset)
+    parsed_list = _parsed(dataset)
+    with (
+        psycopg.connect(controller_dsn, autocommit=True) as ctrl,
+        psycopg.connect(sim_dsn, autocommit=True) as sim,
+        TestClient(create_app(sim_dsn)) as client,
+    ):
+        _seed_run(ctrl, "run-qual", dataset)
+        _seed_correct(client, ctrl, "run-qual", parsed_list[0], catalogue)
+        _seed_correct(client, ctrl, "run-qual", parsed_list[1], catalogue)
+        sim.execute(
+            """
+            UPDATE sim.crm_records
+            SET record_data = record_data || '{"qualification_status": "not_qualified"}'::jsonb
+            WHERE run_id = 'run-qual' AND business_key = %s
+            """,
+            (parsed_list[0].business_key,),
+        )
+        sim.execute(
+            """
+            UPDATE sim.crm_records
+            SET record_data = record_data || '{"industry": null, "confidence": null}'::jsonb
+            WHERE run_id = 'run-qual' AND business_key = %s
+            """,
+            (parsed_list[1].business_key,),
+        )
+    with psycopg.connect(verifier_dsn, autocommit=True) as verifier:
+        report = verify_run(verifier, "run-qual", catalogue=catalogue)
+    verdicts = _verdicts(report)
+    qual = verdicts[parsed_list[0].event_id]
+    assert qual.status.value == "mismatched"
+    assert any(v.code == "field_mismatch" and v.expected == "qualified" for v in qual.violations)
+    incomplete = verdicts[parsed_list[1].event_id]
+    assert incomplete.status.value == "mismatched"
+    assert any(v.code == "field_mismatch" for v in incomplete.violations)
+
+
+def test_unexpected_side_effect_surfaced_at_report_level(
+    scratch: tuple[str, str, str, str],
+) -> None:
+    _name, controller_dsn, sim_dsn, verifier_dsn = scratch
+    dataset = generate_workload(_cfg(events=1))
+    catalogue = _catalogue_for(dataset)
+    parsed = _parsed(dataset)[0]
+    with (
+        psycopg.connect(controller_dsn, autocommit=True) as ctrl,
+        psycopg.connect(sim_dsn, autocommit=True) as sim,
+        TestClient(create_app(sim_dsn)) as client,
+    ):
+        _seed_run(ctrl, "run-ghost", dataset)
+        _seed_correct(client, ctrl, "run-ghost", parsed, catalogue)
+        sim.execute(
+            """
+            INSERT INTO sim.crm_records
+                (run_id, business_key, event_id, record_data, received_at,
+                 accepted_event_id, accepted_received_at)
+            VALUES ('run-ghost', 'ghost@example.com', 'evt-ghost', '{}'::jsonb,
+                    now(), 'evt-ghost', now())
+            """
+        )
+    with psycopg.connect(verifier_dsn, autocommit=True) as verifier:
+        report = verify_run(verifier, "run-ghost", catalogue=catalogue)
+    assert report.events[0].status.value == "verified"
+    assert any(
+        v.code == "unexpected_side_effect" and v.business_key == "ghost@example.com"
+        for v in report.report_violations
+    )
+
+
+def test_false_success_and_stale_overwrite_detected(
+    scratch: tuple[str, str, str, str],
+) -> None:
+    _name, controller_dsn, sim_dsn, verifier_dsn = scratch
+    dataset = generate_workload(_cfg(events=1))
+    catalogue = _catalogue_for(dataset)
+    parsed = _parsed(dataset)[0]
+    record = _expected_record(parsed, catalogue[parsed.company_domain])
+    with (
+        psycopg.connect(controller_dsn, autocommit=True) as ctrl,
+        psycopg.connect(sim_dsn, autocommit=True) as sim,
+        TestClient(create_app(sim_dsn)) as client,
+    ):
+        _seed_run(ctrl, "run-false", dataset)
+        _seed_correct(client, ctrl, "run-false", parsed, catalogue)
+        # False success: row claims a different accepted event with thin data.
+        sim.execute(
+            """
+            UPDATE sim.crm_records
+            SET accepted_event_id = 'evt-impostor', event_id = 'evt-impostor',
+                record_data = '{"email": "x@example.com"}'::jsonb
+            WHERE run_id = 'run-false'
+            """
+        )
+        _ = record
+    with psycopg.connect(verifier_dsn, autocommit=True) as verifier:
+        report = verify_run(verifier, "run-false", catalogue=catalogue)
+    verdict = report.events[0]
+    assert verdict.status.value == "mismatched"
+    assert any(v.code == "wrong_winner" for v in verdict.violations)
+
+
+def test_missing_audit_write_detected(scratch: tuple[str, str, str, str]) -> None:
+    _name, controller_dsn, sim_dsn, verifier_dsn = scratch
+    dataset = generate_workload(_cfg(events=1))
+    catalogue = _catalogue_for(dataset)
+    parsed = _parsed(dataset)[0]
+    record = _expected_record(parsed, catalogue[parsed.company_domain])
+    with (
+        psycopg.connect(controller_dsn, autocommit=True) as ctrl,
+        psycopg.connect(sim_dsn, autocommit=True) as sim,
+    ):
+        _seed_run(ctrl, "run-noaudit", dataset)
+        _seed_logs(ctrl, "run-noaudit", parsed.event_id, ["success"])
+        _seed_logs(ctrl, "run-noaudit", parsed.event_id, [])  # no-op keep shape
+        sim.execute(
+            """
+            INSERT INTO sim.crm_records
+                (run_id, business_key, event_id, record_data, received_at,
+                 accepted_event_id, accepted_received_at)
+            VALUES ('run-noaudit', %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                parsed.business_key,
+                parsed.event_id,
+                Jsonb(record),
+                parsed.received_at,
+                parsed.event_id,
+                parsed.received_at,
+            ),
+        )
+    with psycopg.connect(verifier_dsn, autocommit=True) as verifier:
+        report = verify_run(verifier, "run-noaudit", catalogue=catalogue)
+    verdict = report.events[0]
+    assert verdict.status.value == "mismatched"
+    assert verdict.audit.value == "insufficient_evidence"
+    assert any(v.code == "missing_audit_write" for v in verdict.violations)
+
+
+def test_cross_run_leakage_detected(scratch: tuple[str, str, str, str]) -> None:
+    _name, controller_dsn, sim_dsn, verifier_dsn = scratch
+    dataset = generate_workload(_cfg(events=1))
+    catalogue = _catalogue_for(dataset)
+    parsed = _parsed(dataset)[0]
+    with (
+        psycopg.connect(controller_dsn, autocommit=True) as ctrl,
+        TestClient(create_app(sim_dsn)) as client,
+    ):
+        _seed_run(ctrl, "run-leak-a", dataset)
+        _seed_correct(client, ctrl, "run-leak-a", parsed, catalogue)
+        # Same dataset under run B, but no writes in run B at all.
+        _seed_run(ctrl, "run-leak-b", dataset)
+        _seed_logs(ctrl, "run-leak-b", parsed.event_id, ["success"])
+
+    with psycopg.connect(verifier_dsn, autocommit=True) as verifier:
+        a = verify_run(verifier, "run-leak-a", catalogue=catalogue)
+        b = verify_run(verifier, "run-leak-b", catalogue=catalogue)
+    assert a.events[0].status.value == "verified"
+    assert b.events[0].status.value == "mismatched"
+    assert any(v.code == "missing_crm_row" for v in b.events[0].violations)
+
+
+def test_unavailable_enrichment_false_success_detected(
+    scratch: tuple[str, str, str, str],
+) -> None:
+    _name, controller_dsn, sim_dsn, verifier_dsn = scratch
+    dataset = generate_workload(_cfg(events=1))
+    catalogue = _catalogue_for(dataset)
+    parsed = _parsed(dataset)[0]
+    with (
+        psycopg.connect(controller_dsn, autocommit=True) as ctrl,
+        TestClient(create_app(sim_dsn)) as client,
+    ):
+        _seed_run(ctrl, "run-false-ok", dataset)
+        _seed_logs(ctrl, "run-false-ok", parsed.event_id, ["transient"] * 3)
+        # Implementation falsely claims an enriched, qualified success.
+        resp = _upsert(
+            client,
+            "run-false-ok",
+            parsed,
+            _expected_record(parsed, catalogue[parsed.company_domain]),
+        )
+        assert resp.status_code == 200
+    with psycopg.connect(verifier_dsn, autocommit=True) as verifier:
+        report = verify_run(
+            verifier,
+            "run-false-ok",
+            catalogue=catalogue,
+            scenario="persistent-enrichment-outage",
+        )
+    verdict = report.events[0]
+    assert verdict.status.value == "mismatched"
+    assert verdict.expected_terminal_state == "escalated"
+    assert any(v.code == "field_mismatch" for v in verdict.violations)

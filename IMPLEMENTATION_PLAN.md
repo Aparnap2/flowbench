@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 17 |
+| Completed | 18 |
 | In progress | 0 |
-| Remaining | 49 |
+| Remaining | 48 |
 | Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **4.2 Verifier detection tests (adversarial)** (in progress immediately after 4.1) |
-| Last commit | task 4.1 — independent verifier core |
+| Next task | **4.3 Verifier CLI + JSON output** |
+| Last commit | task 4.2 — verifier adversarial detection tests |
 
 Milestones:
 
@@ -567,13 +567,14 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Scope: `benchmark/verifier.py` reads `bench.workload_events` + `sim.crm_records`/`sim.crm_audit_log` (read-only) + scenario expectations; emits per-event verdicts + violations; never trusts implementation flags.
   - Delivered: `benchmark/verifier.py` (`verify_run`, `persist_verdicts`, catalogue loader, audit replay through the shared CRM `decide()` mapping), `docs/operations/verifier.md`, `tests/test_verifier.py` (10 tests: happy path + persistence + read-only enforcement, field mismatch, missing row, insufficient evidence, degraded/recovery scenarios, duplicate delivery + repeat leads, audit replay mismatch, worker-interruption unresolved, crash-after-write telemetry gap, invalid rejected/accepted, dataset mismatch).
   - Semantics (D80): five verdict statuses; business/audit/telemetry dimensions reported independently (correct row + missing telemetry ≠ fully verified); expected enrichment paired from the fixed catalogue by domain, never from CRM row contents; inconclusive histories → insufficient_evidence, open receipts → unresolved; timeouts never fabricated from Mockoon logs.
-  - Evidence (2026-12-05): valid seeded run → all verified; corruptions flip verdicts with named violations; verifier role proven unable to write. 292 unit + 38 integration overall after full run.
+  - Evidence (2026-12-05): valid seeded run → all verified; corruptions flip verdicts with named violations; verifier role proven unable to write. 282 unit + 38 integration overall at 4.1 completion.
   - Test phase: INTEGRATION.
   - Depends: 1.3, 3.2.
 
-- [ ] **4.2 Verifier detection tests (adversarial)**
+- [x] **4.2 Verifier detection tests (adversarial)** — ✅ DONE
   - Scope: corrupt DB state and assert detection: missing row, duplicate row, wrong field, incomplete enrichment, wrong qualification, unexpected side effect, false success, stale-write overwrite, cross-run leakage.
-  - Acceptance: one test per failure class; every corruption flips the verdict; no false negatives.
+  - Delivered: 7 adversarial tests appended to `tests/test_verifier.py`; verifier orphan-side-effect surfacing (`unexpected_side_effect` report violations for CRM/audit keys outside the workload).
+  - Evidence (2026-12-05): duplicate create, wrong qualification, incomplete enrichment fields, false success (impostor accepted row), missing audit write, stale-overwrite replay mismatch (4.1), cross-run leakage (run B missing rows despite run A populated), unavailable-enrichment false success — every corruption flips the verdict with a named violation; no false negatives in the suite. 282 unit + 45 integration overall.
   - Test phase: INTEGRATION.
   - Depends: 4.1.
 
@@ -907,3 +908,4 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 3.2 completed: stateful CRM simulator. FastAPI service on the sim schema: transactional last-write-wins by (received_at, event_id), idempotent duplicate handling, conflicting-duplicate and stale 409s with zero state change, per-attempt audit rows, run-isolated read-back, structured correlation logging without raw keys/PII. Compose service healthy; 11 new tests (decision unit + real-PostgreSQL integration). |
 | 2026-12-05 | Task 3.4 completed: call logging & Mockoon log ingestion. Migration 0007 adds source-uuid dedupe + execution/configured-latency columns; controller-side ingestion pages Mockoon admin logs idempotently (proven against a known 7-request set, re-ingest inserts 0); CRM middleware self-logs with observed durations; server-side fault taxonomy only. 282 unit + 28 integration overall. Next per direction: 4.1 verifier core (3.5 fault engine remains dependency-ready). |
 | 2026-12-05 | Task 4.1 completed: independent verifier core. Read-only reconciliation of workload, CRM records/audit, and simulator request logs against the 1.3 oracle + catalogue-paired enrichment; audit replay via shared decide() mapping; five verdict statuses with business/audit/telemetry dimensions; verdict persistence via controller connection. 10 integration tests green. |
+| 2026-12-05 | Task 4.2 completed: verifier adversarial detection. Seven corruption classes added (duplicate create, wrong qualification, incomplete enrichment, unexpected side effect surfaced at report level, false success/impostor winner, missing audit write, cross-run leakage, unavailable-enrichment false success); every corruption flips the verdict with a named violation. 17 verifier tests green (282 unit + 45 integration overall). |

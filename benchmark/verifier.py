@@ -452,6 +452,17 @@ def verify_run(
         replay_violations[key] = violations
         replay_accepted[key] = accepted
 
+    # Orphan side effects: CRM/audit keys no workload event explains.
+    known_keys = {parsed.business_key for parsed in parsed_by_event.values()}
+    for orphan_key in sorted((set(crm_rows) | set(audit_by_key)) - known_keys):
+        report_violations.append(
+            Violation(
+                code="unexpected_side_effect",
+                message="CRM/audit activity for a business key outside the workload",
+                business_key=orphan_key,
+            )
+        )
+
     crm_log_counts: dict[str, int] = {}
     for log_row in log_rows:
         if log_row["source"] == "crm":
