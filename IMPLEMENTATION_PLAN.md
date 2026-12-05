@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 11 |
+| Completed | 12 |
 | In progress | 0 |
-| Remaining | 55 |
+| Remaining | 54 |
 | Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **2.1 Deterministic workload generator** (0.6 license/hygiene remains open) |
-| Last commit | task 1.4 — contract test suite consolidation |
+| Next task | **2.2 Dataset manifest & hash** (0.6 license/hygiene remains open) |
+| Last commit | task 2.1 — deterministic workload generator |
 
 Milestones:
 
@@ -132,6 +132,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D73 | Qualification rule frozen plan-verbatim | Tokens are exactly `company_size in {"smb", "mid"}`, `industry != "competitor"` (literal; `software` passes), `confidence >= 0.5`; unavailable enrichment is `None` input. Rule constants live in `flowbench/contract/enrichment.py`, independent of Mockoon catalogue data (3.1). | The plan pseudocode is the business definition; freezing it verbatim — including its surprising literal-competitor semantics — prevents simulator changes from silently redefining "qualified". Any token/threshold change is a rule change measured by the maintenance drill (H2). |
 | D74 | Oracle derives from observed attempts, not claims | `scenario_expected_outcome` reduces controller-observed `EnrichmentAttempt` history under a frozen `RetryBudget` (max_attempts=3, malformed_max_retries=1 from profiles); inconclusive histories raise instead of a default degraded verdict. | Observed responses are evidence, expected outcomes are policy (D23/B3). Deriving expectations from simulator logs keeps implementations from grading themselves, while an explicit raise beats a silent wrong expectation when logs are incomplete. |
 | D75 | Golden fixtures are hand-authored, never regenerated | Mutation evidence mutates in-memory copies or monkeypatched constants only; regenerating expectations from the code under test is forbidden. Cross-process `PYTHONHASHSEED` runs pin serialization determinism. | A golden file produced by the implementation it tests proves nothing; independent expectations are what make 1.1–1.3 a contract rather than a snapshot. |
+| D76 | Distinct events + delivery flags; event-level base outcomes | `bench.workload_events` PK `(run_id, event_id)` forbids duplicate rows, so `duplicate_delivery_pct` flags valid distinct events with `deliveries=2` in the manifest. Base outcomes freeze validity + normalized event (`base-outcome/v1`); enriched expectations finalize under D23 with observed enrichment (3.1 catalogue pending). SplitMix64 sampling replaces `random` for cross-version byte stability. | The schema made the original "duplicate rows" reading impossible; delivery flags preserve the experiment without corrupting identity, and event-level base outcomes avoid inventing catalogue data the generator does not own. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -500,10 +501,12 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: UNIT.
   - Depends: 1.3.
 
-- [ ] **2.1 Deterministic workload generator**
+- [x] **2.1 Deterministic workload generator** — ✅ DONE
   - Scope: `benchmark/workload.py` — events count, `duplicate_delivery_pct`, `repeat_lead_pct`, invalid %, seed; stable ordering; writes `bench.workload_events` + JSON manifest.
-  - Acceptance: same seed → byte-identical manifest; percentages within ±1 event; repeat leads share email; duplicate deliveries reuse `event_id`.
-  - Test phase: UNIT.
+  - Delivered: `benchmark/workload.py` (`generate_workload`, `manifest_dict`/`manifest_json`/`write_manifest`, `persist_workload_events`); `docs/operations/workload.md`; `tests/test_workload.py`; `tests/test_workload_integration.py`.
+  - Semantics (D76): dataset rows are *distinct* events (PK `(run_id, event_id)`), so duplicate delivery is a delivery flag (`deliveries=2`, mode `duplicate_delivery`) on that share of valid events — the controller performs the second delivery. Sampling uses a local SplitMix64 PRNG (same seed ⇒ byte-identical manifest on any Python version). Round-half-up counts stay within ±1 event; impossible combinations raise. Base outcomes are `base-outcome/v1` event-level records (rejected expectation for invalids; normalized event + business key for valids) — enriched expectations finalize via D23 scenario policy at verification time, since the 3.1 catalogue does not exist yet.
+  - Evidence (2026-12-05): small profile ⇒ 90 base + 5 repeat + 10 duplicate-flagged + 5 invalid of 100; **11 unit + 1 integration tests green** (259 unit + 15 integration overall); byte-identical manifests across repeated generation.
+  - Test phase: UNIT (+1 integration persistence test).
   - Depends: 1.1.
 
 - [ ] **2.2 Dataset manifest & hash**
@@ -885,3 +888,4 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 1.2 completed: qualification rules frozen. `qualify()` implements the plan pseudocode verbatim over the frozen enrichment payload `{domain, industry, company_size, confidence}`: eligible sizes `{"smb", "mid"}`, only literal industry `competitor` fails, confidence threshold 0.5 (0.49 fails, 0.50 passes), unavailable = `None` → `enrichment_unavailable`. Malformed payloads rejected by an 8-code parse taxonomy. 31 tests green (201 unit + 14 integration overall); shared fixtures for the n8n mirror; spec section in `docs/contract.md`. |
 | 2026-12-05 | Task 1.3 completed: reference expected-outcome evaluator. `base_expected_outcome` + `scenario_expected_outcome` implement D23 over frozen contracts: enriched/degraded/rejected kinds with explicit reason codes, attempt-history reduction (success wins; malformed/transient exhaustion and persistent outage degrade to `unavailable`+`needs_review`+`escalated`; invalid → rejected; unknown scenario and inconclusive history raise). ScenarioKind mirrors all 12 fault configs (test-enforced). 32 tests green (233 unit + 14 integration overall); spec in `docs/contract.md`. |
 | 2026-12-05 | Task 1.4 completed: contract suite consolidation. `tests/test_contract_suite.py` ties 1.1–1.3 together: fixture/constant agreement, schema↔parser behavioral equivalence, cross-contract chain checks, in-memory mutation tests proving goldens catch rule/schema changes, and repeated + cross-process determinism. 15 tests green (248 unit + 14 integration overall). Autonomous Execution Policy adopted into master instructions (Section 17) the same day; execution continues to 2.1 without approval pauses. |
+| 2026-12-05 | Task 2.1 completed: deterministic workload generator. SplitMix64-seeded generation (byte-identical manifests across machines/versions), round-half-up counts within ±1 event, repeat leads sharing normalized email with later `received_at`, invalid events via rotating mutations, duplicate deliveries as delivery flags on distinct events (schema PK forbids duplicate rows), `base-outcome/v1` records, manifest JSON + `bench.workload_events` persistence. 11 unit + 1 integration tests green (259 + 15 overall). |
