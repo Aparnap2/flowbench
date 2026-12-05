@@ -10,7 +10,9 @@ from pathlib import Path
 import pytest
 from benchmark.workload import (
     WorkloadDataset,
+    dataset_hash,
     generate_workload,
+    hash_manifest_text,
     manifest_dict,
     manifest_json,
     write_manifest,
@@ -211,3 +213,59 @@ def test_write_manifest_round_trips(tmp_path: Path) -> None:
     # Canonical form: sorted top-level keys.
     keys = list(parsed.keys())
     assert keys == sorted(keys)
+
+
+GOLDEN_SMALL_DATASET_HASH = "d18abaf3934198509341d27b75bb050443d2062c9874f0a6e60c07feed1a9297"
+
+
+def test_dataset_hash_is_pinned_and_stable(small_dataset: WorkloadDataset) -> None:
+    assert dataset_hash(small_dataset) == GOLDEN_SMALL_DATASET_HASH
+    assert hash_manifest_text(manifest_json(small_dataset)) == (GOLDEN_SMALL_DATASET_HASH)
+    # Reloading the manifest JSON and re-dumping canonically is byte-stable.
+    parsed = json.loads(manifest_json(small_dataset))
+    redumped = json.dumps(parsed, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+    assert hash_manifest_text(redumped) == GOLDEN_SMALL_DATASET_HASH
+
+
+def test_tampering_is_detected_by_the_hash(small_dataset: WorkloadDataset) -> None:
+    from dataclasses import replace
+
+    first = small_dataset.events[0]
+    tampered_payload = dict(first.payload)
+    tampered_payload["first_name"] = "Tampered"
+    tampered = replace(
+        small_dataset,
+        events=(replace(first, payload=tampered_payload), *small_dataset.events[1:]),
+    )
+    assert dataset_hash(tampered) != GOLDEN_SMALL_DATASET_HASH
+
+    text = manifest_json(small_dataset)
+    flipped = text.replace("evt-000001", "evt-000099", 1)
+    assert flipped != text
+    assert hash_manifest_text(flipped) != GOLDEN_SMALL_DATASET_HASH
+
+
+def test_dataset_hash_is_stable_across_processes_and_hash_seeds() -> None:
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "from flowbench.config.loader import load_profile\n"
+        "from benchmark.workload import dataset_hash, generate_workload\n"
+        "print(dataset_hash(generate_workload(load_profile('small').workload)))\n"
+    )
+    hashes = set()
+    for seed in ("0", "999"):
+        env = dict(os.environ, PYTHONHASHSEED=seed)
+        completed = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=Path(__file__).resolve().parents[1],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=120,
+        )
+        hashes.add(completed.stdout.strip())
+    assert hashes == {GOLDEN_SMALL_DATASET_HASH}

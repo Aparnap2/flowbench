@@ -29,6 +29,7 @@ not exist yet and must not be pre-empted by generator guesses.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 import unicodedata
@@ -56,12 +57,17 @@ from psycopg.types.json import Jsonb
 
 __all__ = [
     "BASE_OUTCOME_SCHEMA",
+    "DatasetMismatchError",
     "GeneratedEvent",
     "WorkloadDataset",
+    "assert_run_matches_dataset",
+    "dataset_hash",
     "generate_workload",
+    "hash_manifest_text",
     "manifest_dict",
     "manifest_json",
     "persist_workload_events",
+    "record_dataset_hash",
     "write_manifest",
 ]
 
@@ -567,6 +573,65 @@ def manifest_dict(dataset: WorkloadDataset) -> dict[str, object]:
 def manifest_json(dataset: WorkloadDataset) -> str:
     """Canonical manifest text: sorted keys, 2-space indent, trailing newline."""
     return json.dumps(manifest_dict(dataset), sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+
+
+def hash_manifest_text(text: str) -> str:
+    """SHA-256 hex of exact manifest bytes (UTF-8, trailing newline included)."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def dataset_hash(dataset: WorkloadDataset) -> str:
+    """Dataset hash: SHA-256 of the canonical manifest JSON (task 2.2)."""
+    return hash_manifest_text(manifest_json(dataset))
+
+
+class DatasetMismatchError(ValueError):
+    """Raised when a stored run does not match the dataset (hash/version)."""
+
+
+def record_dataset_hash(
+    conn: psycopg.Connection[Any], run_id: str, dataset: WorkloadDataset
+) -> str:
+    """Store the dataset hash on an existing benchmark run row. Returns it."""
+    digest = dataset_hash(dataset)
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE bench.benchmark_runs SET dataset_hash = %s WHERE run_id = %s",
+            (digest, run_id),
+        )
+        if cur.rowcount != 1:
+            raise DatasetMismatchError(f"benchmark run not found: {run_id!r}")
+    return digest
+
+
+def assert_run_matches_dataset(
+    conn: psycopg.Connection[Any], run_id: str, dataset: WorkloadDataset
+) -> str:
+    """Refuse comparison unless stored contract version and hash match.
+
+    Returns the verified dataset hash. Any mismatch — unknown run, wrong
+    contract version, or different dataset hash — raises
+    :class:`DatasetMismatchError` (D28).
+    """
+    row = conn.execute(
+        "SELECT contract_version, dataset_hash FROM bench.benchmark_runs WHERE run_id = %s",
+        (run_id,),
+    ).fetchone()
+    if row is None:
+        raise DatasetMismatchError(f"benchmark run not found: {run_id!r}")
+    stored_version, stored_hash = str(row[0]), str(row[1])
+    if stored_version != CONTRACT_VERSION:
+        raise DatasetMismatchError(
+            f"contract version mismatch for run {run_id!r}: "
+            f"stored {stored_version!r} != {CONTRACT_VERSION!r}"
+        )
+    computed = dataset_hash(dataset)
+    if stored_hash != computed:
+        raise DatasetMismatchError(
+            f"dataset hash mismatch for run {run_id!r}: "
+            f"stored {stored_hash!r} != computed {computed!r}"
+        )
+    return computed
 
 
 def write_manifest(dataset: WorkloadDataset, path: Path) -> Path:

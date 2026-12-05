@@ -53,7 +53,15 @@ Each event stores a `base-outcome/v1` record:
 `bench.workload_events` (payload as JSONB, base outcome as canonical JSON
 text, duplicate mode, `fault_class='none'`). The benchmark run row must
 exist first (foreign key); the caller owns connection/role/transaction.
-Dataset hashing stored on the run is task 2.2.
+## Dataset hash (task 2.2)
+
+`dataset_hash(dataset)` is the SHA-256 of the exact canonical manifest
+bytes. `record_dataset_hash(conn, run_id, dataset)` stores it on the
+benchmark run row; `assert_run_matches_dataset` refuses comparison when
+the run is unknown, the stored contract version differs, or the stored
+hash differs from the computed one (D28). The small-profile golden hash
+is pinned in tests (`d18abaf3…feed1a9297`); any generator change must
+deliberately re-pin it.
 
 ## Evidence
 

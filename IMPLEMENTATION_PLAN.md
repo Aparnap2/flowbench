@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 12 |
+| Completed | 13 |
 | In progress | 0 |
-| Remaining | 54 |
+| Remaining | 53 |
 | Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **2.2 Dataset manifest & hash** (0.6 license/hygiene remains open) |
-| Last commit | task 2.1 — deterministic workload generator |
+| Next task | **3.1 Mockoon enrichment environment & catalogue (spike gate)** (0.6 remains open) |
+| Last commit | task 2.2 — dataset manifest & hash |
 
 Milestones:
 
@@ -509,10 +509,12 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: UNIT (+1 integration persistence test).
   - Depends: 1.1.
 
-- [ ] **2.2 Dataset manifest & hash**
+- [x] **2.2 Dataset manifest & hash** — ✅ DONE
   - Scope: canonical JSON (sorted keys) + SHA-256; stored on the run; both implementations consume the same manifest; contract version included.
-  - Acceptance: hash stable across runs/machines; tampering detected; comparison refuses mismatch.
-  - Test phase: UNIT.
+  - Delivered: `dataset_hash`/`hash_manifest_text`/`record_dataset_hash`/`assert_run_matches_dataset` in `benchmark/workload.py`; golden-pin + tamper tests in `tests/test_workload.py`; run-hash integration test in `tests/test_workload_integration.py`.
+  - Semantics: hash covers exact canonical manifest bytes (sorted keys, indent 2, trailing newline, contract version inside manifest). Small-profile golden hash `d18abaf3…feed1a9297` pinned. `assert_run_matches_dataset` refuses unknown runs, contract-version mismatches, and hash mismatches (D28).
+  - Evidence (2026-12-05): hash stable across subprocesses with different `PYTHONHASHSEED` values; payload/text tampering detected; stale/wrong-version run rows refused on real PostgreSQL. 262 unit + 16 integration green overall.
+  - Test phase: UNIT (+integration).
   - Depends: 2.1.
 
 - [ ] **3.1 Mockoon enrichment environment & catalogue** *(spike gate)*
@@ -889,3 +891,4 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 1.3 completed: reference expected-outcome evaluator. `base_expected_outcome` + `scenario_expected_outcome` implement D23 over frozen contracts: enriched/degraded/rejected kinds with explicit reason codes, attempt-history reduction (success wins; malformed/transient exhaustion and persistent outage degrade to `unavailable`+`needs_review`+`escalated`; invalid → rejected; unknown scenario and inconclusive history raise). ScenarioKind mirrors all 12 fault configs (test-enforced). 32 tests green (233 unit + 14 integration overall); spec in `docs/contract.md`. |
 | 2026-12-05 | Task 1.4 completed: contract suite consolidation. `tests/test_contract_suite.py` ties 1.1–1.3 together: fixture/constant agreement, schema↔parser behavioral equivalence, cross-contract chain checks, in-memory mutation tests proving goldens catch rule/schema changes, and repeated + cross-process determinism. 15 tests green (248 unit + 14 integration overall). Autonomous Execution Policy adopted into master instructions (Section 17) the same day; execution continues to 2.1 without approval pauses. |
 | 2026-12-05 | Task 2.1 completed: deterministic workload generator. SplitMix64-seeded generation (byte-identical manifests across machines/versions), round-half-up counts within ±1 event, repeat leads sharing normalized email with later `received_at`, invalid events via rotating mutations, duplicate deliveries as delivery flags on distinct events (schema PK forbids duplicate rows), `base-outcome/v1` records, manifest JSON + `bench.workload_events` persistence. 11 unit + 1 integration tests green (259 + 15 overall). |
+| 2026-12-05 | Task 2.2 completed: dataset manifest hash. SHA-256 over canonical manifest bytes (contract version included), recorded on `bench.benchmark_runs.dataset_hash`; `assert_run_matches_dataset` refuses unknown runs, version mismatches, and hash mismatches. Small-profile golden hash pinned; tamper detection and cross-process hash-seed stability tested. 262 unit + 16 integration overall. |
