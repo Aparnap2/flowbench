@@ -149,6 +149,57 @@ Evidence: `tests/test_qualification.py` (31 tests) over shared fixtures in
 `tests/fixtures/contract/qualification_cases.json` — the same fixtures the
 n8n mirror must satisfy.
 
+## Reference expected-outcome evaluator (task 1.3)
+
+`flowbench/contract/outcomes.py` is the independent oracle: it defines what
+should happen from the frozen contracts, the scenario, and the enrichment
+attempts **observed by the controller in simulator logs** — never from
+implementation-reported status, qualification, or CRM claims.
+
+Layers:
+
+1. `base_expected_outcome(event, enrichment)` — no-fault target for a
+   validated event. Enriched → expected CRM row with
+   `qualification_status` from `qualify()` and terminal `verified`.
+   `enrichment=None` → degraded row (`enrichment_status=unavailable`,
+   `qualification_status=needs_review`, terminal `escalated`).
+2. `scenario_expected_outcome(event, attempts, scenario, retry_budget)` —
+   accepts a validated `LeadEvent` or a raw mapping, plus the observed
+   `EnrichmentAttempt` history (success / transient failure / malformed).
+   Default budget mirrors the profiles: `max_attempts=3`,
+   `malformed_max_retries=1`.
+
+Reduction rules, in order:
+
+| Observed history | Expected outcome |
+|---|---|
+| event invalid (raw mapping fails 1.1) | `rejected`, no CRM row, reason `invalid_event` (scenario-independent) |
+| any successful attempt | enriched expectation from the first success (temporary outage / rate limit / timeout recovered) |
+| malformed count ≥ `malformed_max_retries + 1` | degraded, reason `malformed_enrichment_exhausted` |
+| persistent-outage scenario, any non-empty all-fail history | degraded, reason `persistent_enrichment_outage` |
+| total attempts ≥ `max_attempts`, no success | degraded, reason `enrichment_retries_exhausted` |
+| otherwise (no success, no budget exhausted) | `InsufficientEnrichmentAttemptsError` — explicit, never implicit success |
+
+Unknown scenario names raise `UnsupportedScenarioError` before anything
+else is evaluated. `ScenarioKind` mirrors the twelve
+`configs/faults/*.yaml` names exactly (a test enforces this). Scenarios
+targeting delivery/CRM/interruption do not change the enrichment
+expectation; their convergence expectations are checked against CRM state
+and audit logs by the verifier. Repeat-lead winner selection (and the
+`superseded` terminal state) is dataset-level and belongs to tasks 2.1/4.1,
+not to this per-event oracle.
+
+Observed responses ≠ expected outcome: a temporary Mockoon failure is an
+input attempt, not an expectation. If a later attempt succeeds, the
+expectation is the enriched row; if budgets exhaust, it is the degraded
+row. The implementation's own retry behavior is thus measured against
+simulator-observed facts, not taken on trust.
+
+Evidence: `tests/test_outcomes.py` (32 tests) over
+`tests/fixtures/contract/expected_outcome_cases.json` — 19 scenario cases,
+1 invalid-event case, 6 explicit-error cases, plus purity/repeatability,
+custom budgets, and scenario-enum/config mirroring.
+
 ## Compatibility and versioning
 
 - `contract_version` is stored on every run; comparisons refuse mismatched

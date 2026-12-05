@@ -1,0 +1,852 @@
+{
+  "retry_budget": {
+    "max_attempts": 3,
+    "malformed_max_retries": 1
+  },
+  "cases": [
+    {
+      "name": "enriched_qualified",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "none",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "enriched_not_qualified_competitor",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "competitor",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "none",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "not_qualified",
+        "reasons": [],
+        "qualification_reasons": [
+          "competitor_industry"
+        ]
+      }
+    },
+    {
+      "name": "enriched_confidence_049",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.49
+          }
+        }
+      ],
+      "scenario": "none",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "not_qualified",
+        "reasons": [],
+        "qualification_reasons": [
+          "confidence_below_threshold"
+        ]
+      }
+    },
+    {
+      "name": "temp_outage_recovers",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "temp-enrichment-outage",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "rate_limit_recovers",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "rate-limit",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "malformed_then_success",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "malformed"
+        },
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "malformed-enrichment",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "mixed_failures_then_success",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "malformed"
+        },
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "none",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "duplicate_delivery_enriched",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "duplicate-delivery",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "crm_timeout_enriched",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "crm-timeout",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "worker_interruption_enriched",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "worker-interruption",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "redis_interruption_enriched",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "redis-interruption",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "main_interruption_enriched",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "main-interruption",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "crash_after_crm_write_enriched",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "crash-after-crm-write",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "enrichment_timeout_recovers",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "enrichment-timeout",
+      "expected": {
+        "kind": "enriched",
+        "terminal_state": "verified",
+        "enrichment_status": "enriched",
+        "qualification_status": "qualified",
+        "reasons": [],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "persistent_outage_exhausted",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "transient_failure"
+        }
+      ],
+      "scenario": "persistent-enrichment-outage",
+      "expected": {
+        "kind": "degraded",
+        "terminal_state": "escalated",
+        "enrichment_status": "unavailable",
+        "qualification_status": "needs_review",
+        "reasons": [
+          "persistent_enrichment_outage"
+        ],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "persistent_outage_short_history",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "transient_failure"
+        }
+      ],
+      "scenario": "persistent-enrichment-outage",
+      "expected": {
+        "kind": "degraded",
+        "terminal_state": "escalated",
+        "enrichment_status": "unavailable",
+        "qualification_status": "needs_review",
+        "reasons": [
+          "persistent_enrichment_outage"
+        ],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "malformed_exhausted",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "malformed"
+        },
+        {
+          "kind": "malformed"
+        }
+      ],
+      "scenario": "malformed-enrichment",
+      "expected": {
+        "kind": "degraded",
+        "terminal_state": "escalated",
+        "enrichment_status": "unavailable",
+        "qualification_status": "needs_review",
+        "reasons": [
+          "malformed_enrichment_exhausted"
+        ],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "transient_exhausted_none",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "transient_failure"
+        }
+      ],
+      "scenario": "none",
+      "expected": {
+        "kind": "degraded",
+        "terminal_state": "escalated",
+        "enrichment_status": "unavailable",
+        "qualification_status": "needs_review",
+        "reasons": [
+          "enrichment_retries_exhausted"
+        ],
+        "qualification_reasons": []
+      }
+    },
+    {
+      "name": "enrichment_timeout_exhausted",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "transient_failure"
+        },
+        {
+          "kind": "transient_failure"
+        }
+      ],
+      "scenario": "enrichment-timeout",
+      "expected": {
+        "kind": "degraded",
+        "terminal_state": "escalated",
+        "enrichment_status": "unavailable",
+        "qualification_status": "needs_review",
+        "reasons": [
+          "enrichment_retries_exhausted"
+        ],
+        "qualification_reasons": []
+      }
+    }
+  ],
+  "invalid_event_case": {
+    "name": "invalid_event_rejected",
+    "event": {
+      "event_id": "evt-3001",
+      "contract_version": "lead-crm/v1",
+      "email": "not-an-email",
+      "first_name": "Ada",
+      "last_name": "Lovelace",
+      "company_name": "Analytical Engines Ltd",
+      "company_domain": "analytical.example",
+      "country": "ZZ",
+      "received_at": "2026-12-04T05:00:00Z"
+    },
+    "attempts": [
+      {
+        "kind": "success",
+        "enrichment": {
+          "domain": "analytical.example",
+          "industry": "finance",
+          "company_size": "mid",
+          "confidence": 0.9
+        }
+      }
+    ],
+    "scenario": "none",
+    "expected": {
+      "kind": "rejected",
+      "terminal_state": "rejected",
+      "enrichment_status": null,
+      "qualification_status": null,
+      "reasons": [
+        "invalid_event"
+      ],
+      "qualification_reasons": []
+    },
+    "validation_codes": [
+      "invalid_country",
+      "invalid_email"
+    ]
+  },
+  "error_cases": [
+    {
+      "name": "insufficient_single_transient",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "transient_failure"
+        }
+      ],
+      "scenario": "none",
+      "expected_error": "insufficient_enrichment_attempts"
+    },
+    {
+      "name": "insufficient_single_malformed",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "malformed"
+        }
+      ],
+      "scenario": "malformed-enrichment",
+      "expected_error": "insufficient_enrichment_attempts"
+    },
+    {
+      "name": "insufficient_empty_history",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [],
+      "scenario": "none",
+      "expected_error": "insufficient_enrichment_attempts"
+    },
+    {
+      "name": "insufficient_persistent_empty",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [],
+      "scenario": "persistent-enrichment-outage",
+      "expected_error": "insufficient_enrichment_attempts"
+    },
+    {
+      "name": "unknown_scenario",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "ada@analytical.example",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "GB",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "act-of-god",
+      "expected_error": "unsupported_scenario"
+    },
+    {
+      "name": "unknown_scenario_checked_before_invalid_event",
+      "event": {
+        "event_id": "evt-3001",
+        "contract_version": "lead-crm/v1",
+        "email": "not-an-email",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "company_name": "Analytical Engines Ltd",
+        "company_domain": "analytical.example",
+        "country": "ZZ",
+        "received_at": "2026-12-04T05:00:00Z"
+      },
+      "attempts": [
+        {
+          "kind": "success",
+          "enrichment": {
+            "domain": "analytical.example",
+            "industry": "finance",
+            "company_size": "mid",
+            "confidence": 0.9
+          }
+        }
+      ],
+      "scenario": "bogus",
+      "expected_error": "unsupported_scenario"
+    }
+  ]
+}
