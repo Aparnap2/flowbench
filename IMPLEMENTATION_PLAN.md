@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 69 |
-| Completed | 25 |
+| Completed | 26 |
 | In progress | 0 |
-| Remaining | 44 |
+| Remaining | 43 |
 | Current milestone | **M2 — Python implementation** |
-| Next task | **5.5 Prometheus metrics** (Phase 2) |
-| Last commit | task 5.4 — recovery sweep and escalation |
+| Next task | **5.6 Self-verification read-back** (Phase 2) |
+| Last commit | task 5.5 — Prometheus metrics |
 
 Milestones:
 
@@ -143,6 +143,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D84 | Adapter timeout and retry composition | A required event-level `Deadline` (profile `total_ms`) is shared by enrichment and CRM; per-phase connect/read and the per-attempt cap are reduced by the remaining budget, and no attempt or backoff starts after it. Backoff jitter is deterministic (SHA-256 of adapter/correlation/retry number). HTTP attempt numbers increment and may be offset by the worker claim generation so a redelivery does not replay attempt 1 faults. CRM `409` is a business outcome, never a transport retry. | Prevents each adapter/attempt from receiving a fresh budget that exceeds the frozen event budget; making the deadline required prevents a caller from silently resetting it; makes backoff reproducible across processes; lets the frozen attempt-window faults apply identically to both implementations; and preserves the single-business-effect guarantee when a response is lost. |
 | D85 | Pipeline outcome semantics | Enrichment success → frozen `qualify()` → `qualified`/`not_qualified` row, `SUCCESS`. Unavailable/permanently rejected enrichment → degraded `needs_review` row **and** `ESCALATED`; never a verified outcome. CRM `stale_write` → `SUCCESS` (CRM business time is authoritative). CRM `conflicting_duplicate` → `FAILED`. CRM transport failure → `RETRY` within the worker's bounded generations. The CRM record projection is produced by the implementation and pinned to the independent oracle by tests; the oracle is never imported by production code. One `app.execution_records` row per claim generation records status, window, error class, and recovery action. | Makes the degraded path observable and non-verifiable instead of silently successful; keeps the oracle independent while preventing record drift; gives crash/latency evidence a durable home; and leaves persistent-failure escalation to 5.4 rather than conflating a transport error with a business outcome. |
 | D86 | Recovery and escalation boundary | The startup sweep escalates only an **open** receipt with **no live claim** whose durable generation counter already reached `max_attempts`; an unexpired claim is untouched even on its last generation. Retry exhaustion maps to `escalated` (`retry_exhausted`), while non-retryable business outcomes stay `failed`. Escalation writes execution state and the terminal receipt in one transaction. | Exhaustion is a durable fact, not an inference from logs, so a restart reaches the same decision; a live claim may still converge and must not be pre-empted; and conflating an operational escalation with a business rejection would break the verifier's classification and hide work that needs a human. |
+| D87 | Metrics are implementation-side and reconcilable | The Python implementation owns its Prometheus tree (`implementations/python/metrics.py`); the harness never counts implementation-internal work. Each `Metrics` instance has its own `CollectorRegistry` so tests cannot collide, and assertions read the rendered exposition text rather than collector internals. Every work series carries `run_id`; a delivery without one is counted under `""` rather than being dropped. Adapter attempt counters increment by the number of HTTP attempts so they reconcile with stored attempt telemetry. | Metrics that merely exist prove nothing; the acceptance is that a scrape agrees with durable state. Registry isolation prevents order-dependent tests, and exposition-text assertions make a rename fail the test that claims to check it. Attribution rules keep unattributable deliveries visible instead of silently lost. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -649,11 +650,12 @@ existing logs), docs, 0.6 repository hygiene, and the optional 3.3 stub.
   - Depends: 5.3.
   - Evidence: `PostgresReceiptStore.sweep_recovery()` returns a `RecoverySweep` (`escalated`, `claimable`, `active_claims`, `stale_claims`, `open_total`) and writes execution state + terminal receipt in one transaction; `RecoverySweeper` logs `recovery.swept`; the composed app sweeps before the worker starts. Retry exhaustion now completes `escalated` (`retry_exhausted`); business rejections still complete `failed`. 13 integration tests on real PostgreSQL: exhaustion escalated once and idempotently, active claim untouched even on the last generation, expired claim reclaimable, abandoned claim resumed by generation 2 with one terminal success, crashed final generation escalated rather than replayed, startup sweep in the composed app, terminal receipts untouched, business failure still `failed`. The escalated receipt plus absent CRM row are exactly the evidence the independent verifier consumes; the full verifier cross-check is gate 5.8. Docs updated in `python-workflow.md` and `python-ingestion.md`. 355 unit + 91 integration green.
 
-- [ ] **5.5 Prometheus metrics**
+- [x] **5.5 Prometheus metrics** — ✅ DONE (2026-12-07)
   - Scope: `/metrics` — counters (requests, retries, failures by class), histograms (latency), gauges (in-flight); run_id labels.
   - Acceptance: scrape works; values reconcile with DB counts.
   - Test phase: INTEGRATION.
   - Depends: 5.4.
+  - Evidence: `implementations/python/metrics.py` defines an isolated-registry `Metrics` tree (ingest outcomes, claims/releases/fences/completions, in-flight gauge, processing histogram, adapter attempts/failures/call latency, recovery sweeps/escalations/open gauge), all with `run_id` labels; `DEFAULT_METRICS` is the process-wide instance. `/metrics` is mounted on the ingestion app and the composed app. 10 unit tests read values back from the rendered exposition text; 7 integration tests prove reconciliation with durable state: worker completions per status equal `app.ingest_receipts` terminal counts, claims equal claimed receipts, adapter attempts equal the calls the enrichment double observed (transient failure + success = 2 attempts in 1 call), a permanent 401 increments `kind="unauthorized"`, ingest counters match HTTP outcomes, and the composed app reports one startup sweep. Docs at `docs/operations/python-metrics.md`. 365 unit + 98 integration green.
 
 - [ ] **5.6 Self-verification read-back**
   - Scope: after upsert, `GET /crm/{business_key}`; compare fields + qualification + enrichment status; mismatch → one retry → `verification_failed`/`escalated`.
