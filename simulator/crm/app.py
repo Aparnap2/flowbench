@@ -92,6 +92,7 @@ class FaultRuleRequest(BaseModel):
     attempt: int | None = None
     delay_ms: int | None = None
     status_code: int | None = None
+    expires_at: datetime | None = None
 
 
 def _rule_dict(rule: FaultRule) -> dict[str, Any]:
@@ -103,6 +104,8 @@ def _rule_dict(rule: FaultRule) -> dict[str, Any]:
         "attempt": rule.attempt,
         "delay_ms": rule.delay_ms,
         "status_code": rule.status_code,
+        "expires_at": _iso(rule.expires_at) if rule.expires_at else None,
+        "expired": rule.expired(),
     }
 
 
@@ -242,6 +245,12 @@ def create_app(dsn: str | None = None) -> FastAPI:
             return JSONResponse(
                 status_code=422, content={"error": "fault_requires_delay_or_status"}
             )
+        if rule.expires_at is not None:
+            expires_at = rule.expires_at
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=UTC)
+            if expires_at <= datetime.now(UTC):
+                return JSONResponse(status_code=422, content={"error": "fault_already_expired"})
         fault_rule = FaultRule(
             fault_id=rule.fault_id,
             scenario=rule.scenario,
@@ -250,6 +259,7 @@ def create_app(dsn: str | None = None) -> FastAPI:
             attempt=rule.attempt,
             delay_ms=rule.delay_ms,
             status_code=rule.status_code,
+            expires_at=rule.expires_at,
         )
         with app.state.fault_lock:
             if any(r.fault_id == fault_rule.fault_id for r in app.state.fault_rules):
@@ -265,6 +275,17 @@ def create_app(dsn: str | None = None) -> FastAPI:
         with app.state.fault_lock:
             rules = list(app.state.fault_rules)
         return JSONResponse(content={"faults": [_rule_dict(r) for r in rules]})
+
+    @app.delete("/admin/faults")
+    def clear_all_faults(request: Request) -> JSONResponse:
+        """Clear every armed rule (run-start isolation / post-run cleanup)."""
+        denied = _admin_guard(request)
+        if denied is not None:
+            return denied
+        with app.state.fault_lock:
+            cleared = len(app.state.fault_rules)
+            app.state.fault_rules = []
+        return JSONResponse(content={"cleared": cleared})
 
     @app.delete("/admin/faults/{fault_id}")
     def clear_fault(fault_id: str, request: Request) -> JSONResponse:

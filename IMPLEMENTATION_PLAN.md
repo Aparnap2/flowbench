@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 20 |
+| Completed | 21 |
 | In progress | 0 |
-| Remaining | 46 |
+| Remaining | 45 |
 | Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **3.6 Simulator test suite** |
-| Last commit | task 3.5 — deterministic fault engine |
+| Next task | **5.1 Ingestion API** (Phase 2; 3.6 exit gate passed) |
+| Last commit | task 3.6 — scenario suite + Phase 3 exit gate |
 
 Milestones:
 
@@ -138,6 +138,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D79 | Ingestion dedupe by Mockoon transaction UUID | Migration 0007 adds `source_uuid` + partial unique index `(run_id, source_uuid)`; headerless transactions are skipped/counted; configured and observed latency stay in separate columns. | Idempotent paging makes completeness provable (known-count tests) without trusting implementation logs for cost or attempt history. |
 | D80 | Verifier dimensions + catalogue-paired expectations | Business/audit/telemetry reported separately; successful enrichment attempts pair with fixed-catalogue payloads by domain (request logs store no bodies); audit replayed through shared `decide()` mapping. | Keeps the oracle independent of the state it checks and prevents missing telemetry from masquerading as full verification. |
 | D81 | Fault selection is attempt-window deterministic | Enrichment/CRM faults key on (scenario, attempt) windows from frozen configs; seed stamps fault IDs/lifecycle provenance. Lifecycle evidence is controller-recorded in `bench.fault_events`. | Window rules make injected conditions identical under any scheduling/concurrency, which seed-only randomness over events would not guarantee; separating injection from recovery keeps both implementations measured against the same external conditions. |
+| D82 | Fault state is reconciled, expiring, and fail-closed | `reconcile_crm_faults` compares armed rules to expectations and clears stale/expired ones; read/delete failures raise `FaultStateUnavailableError`. Hooks carry optional `expires_at`; re-activation with conflicting content raises; the scenario matrix freezes expected verifier classification for all twelve scenarios. | Seed-only determinism does not protect later runs from a stale hook left by a crashed controller. Expiry plus reconciliation makes cleanup observable and bounds contamination; rejecting contradictory lifecycle transitions prevents idempotency from masking a changed condition. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -560,9 +561,11 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: INTEGRATION.
   - Depends: 3.1, 3.2, 3.4.
 
-- [ ] **3.6 Simulator test suite**
-  - Scope: Mockoon catalogue determinism, rule replay, latency/timeout behavior, CRM semantics, log completeness, all seven primitives.
-  - Acceptance: suite green; fault coverage table complete; no real external calls.
+- [x] **3.6 Simulator & fault scenario suite** — ✅ DONE
+  - Scope: all twelve frozen scenarios (not just Mockoon env variants), cross-implementation plan equivalence, complete lifecycle evidence, cleanup/reset isolation, verifier classification, operational failure paths.
+  - Delivered: `benchmark/fault_suite.py` (twelve-scenario matrix cross-checked against the config registry, implementation-blind plans, `condition_fingerprint`, expectation cases incl. unresolved/insufficient-evidence), lifecycle completion validation + conflicting re-activation rejection in `benchmark/fault_engine.py`, CRM rule expiry + clear-all endpoints, `reconcile_crm_faults`/`require_clean_crm_faults`/`clear_all_crm_faults` (fail closed on read or delete failure), `tests/test_fault_suite.py` (14 unit), `tests/test_fault_scenario_suite.py` (consolidated 12-scenario run + failure modes + restart/expiry/scoping), `docs/operations/fault-engine.md` updates.
+  - Acceptance evidence (2026-12-07): consolidated run executes every scenario end to end against real PostgreSQL + CRM simulator — clean-state guard, deterministic plan, selected→activated→observed→cleared records, controller/simulator evidence, independent verifier, strict `verification/v1` schema validation, clean state between runs. `unresolved` (open receipt) and `insufficient_evidence` (no attempts) stay distinct; malformed exhaustion yields the conforming degraded escalated row; crash-after-write verifies business but reports incomplete telemetry. Controller restart keeps the expected rule, simulator restart surfaces `missing`, unreachable/undeletable hooks raise. 307 unit + 62 integration green.
+  - Semantics (D82): fault clearance is reconciled and observable, not assumed; expiry bounds stale-hook lifetime; lifecycle idempotency rejects contradictory content; every scenario's expected classification is frozen in the matrix.
   - Test phase: INTEGRATION.
   - Depends: 3.5.
 
@@ -916,3 +919,4 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 4.2 completed: verifier adversarial detection. Seven corruption classes added (duplicate create, wrong qualification, incomplete enrichment, unexpected side effect surfaced at report level, false success/impostor winner, missing audit write, cross-run leakage, unavailable-enrichment false success); every corruption flips the verdict with a named violation. 17 verifier tests green (282 unit + 45 integration overall). |
 | 2026-12-05 | Task 4.3 completed: verifier CLI + verification/v1. Canonical byte-stable JSON (schema_versioned, strict committed schema validated in tests), frozen exit codes 0/1/2 distinguishing acceptable / not-acceptable / no-report, manifest-hash checking, optional receipt evidence and controller-side persistence. Independent-consumer standard met: acceptability, every violation, and statuses are decidable from the JSON alone. 282 unit + 49 integration overall. |
 | 2026-12-05 | Task 3.5 completed: deterministic fault engine. Registry over all 12 frozen configs; pure attempt-window selection + seed-stamped fault IDs; all six Mockoon scenario envs generated and live-probed; token-protected CRM fault hooks (fail-closed) scoped by run/event/attempt; selected→activated→observed→cleared lifecycle persisted controller-side in bench.fault_events. 293 unit + 54 integration overall. |
+| 2026-12-07 | Task 3.6 completed: twelve-scenario matrix + Phase 3 exit gate. Consolidated run executes every scenario against real PostgreSQL + CRM simulator, records complete fault lifecycles, runs the independent verifier, validates strict `verification/v1`, and proves clean state between runs. Added rule expiry, clear-all, fail-closed reconciliation, and conflicting re-activation detection. 307 unit + 62 integration green. |

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
@@ -76,7 +76,12 @@ OUTCOME_BY_DECISION: dict[Decision, str] = {
 
 @dataclass(frozen=True)
 class FaultRule:
-    """One armed CRM fault (task 3.5). ``None`` fields match anything."""
+    """One armed CRM fault (task 3.5). ``None`` fields match anything.
+
+    ``expires_at`` (task 3.6) bounds a rule's lifetime so a controller crash
+    cannot leave a stale hook armed indefinitely. Expired rules never match
+    and are reported by the admin listing so reconciliation can clear them.
+    """
 
     fault_id: str
     scenario: str
@@ -85,8 +90,19 @@ class FaultRule:
     attempt: int | None = None
     delay_ms: int | None = None
     status_code: int | None = None
+    expires_at: datetime | None = None
+
+    def expired(self, now: datetime | None = None) -> bool:
+        if self.expires_at is None:
+            return False
+        deadline = self.expires_at
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=UTC)
+        return deadline <= (now or datetime.now(UTC))
 
     def matches(self, run_id: str, event_id: str, attempt: int) -> bool:
+        if self.expired():
+            return False
         return (
             (self.run_id is None or self.run_id == run_id)
             and (self.event_id is None or self.event_id == event_id)
