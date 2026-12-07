@@ -38,12 +38,15 @@ receipt (5.1 claim)
 | CRM accepts (`created`/`updated`/`duplicate`) | — | `SUCCESS` or `ESCALATED` per enrichment | `success` / `escalated` |
 | CRM `409 stale_write` | — | `SUCCESS` | `success` (CRM is authoritative) |
 | CRM `409 conflicting_duplicate` | — | `FAILED` | `failed` |
-| CRM transport/transient failure after its own retries | none | `RETRY` | worker retries, then `failed` |
+| CRM transport/transient failure after its own retries | none | `RETRY` | worker retries; `escalated` once generations are spent |
 | Stored payload no longer parses | none | `FAILED` | `failed` |
 
 A degraded event still produces the frozen CRM row — the verifier expects it —
-but it is **never** reported as a verified outcome. Persistent CRM failure is
-deliberately not escalated here; task 5.4 owns the recovery/escalation sweep.
+but it is **never** reported as a verified outcome. Persistent CRM failure
+returns `RETRY`; once the worker's generations are spent the receipt becomes
+`escalated` (task 5.4), never `success`. `failed` stays reserved for
+non-retryable business outcomes such as an invalid stored payload or a
+conflicting duplicate.
 
 ## Frozen CRM record
 
@@ -104,6 +107,35 @@ app.execution_records
 `(run_id, event_id, attempt_number)` is unique, so a generation never
 overwrites another generation's evidence. An interrupted attempt leaves
 `completed_at` null until a later generation writes its own row.
+
+## Recovery and escalation (task 5.4)
+
+Two rules make an interrupted run converge without inventing outcomes.
+
+**Startup sweep.** Before the worker claims anything, `RecoverySweeper` asks the
+store for a `RecoverySweep`:
+
+| Bucket | Meaning | Action |
+|---|---|---|
+| `escalated` | open receipt, no live claim, `attempt >= max_attempts` | receipt and execution state become `escalated` in one transaction |
+| `claimable` | open receipt with no active claim (no state row, `queued`, or expired lease) | left for the normal claim path |
+| `active_claims` | `claimed` with an unexpired lease | untouched, even on the last generation |
+| `stale_claims` | `claimed` with an expired lease | reclaimable; also counted in `claimable` |
+
+The sweep is idempotent and never touches a terminal receipt. It is
+deliberately not a log analysis: exhaustion is read from the durable
+generation counter, so a restart reaches the same decision every time.
+
+**Retry exhaustion.** When the processor returns `RETRY` on the last allowed
+generation, the worker completes the receipt as `escalated` with reason
+`retry_exhausted`. That is an operational escalation, not a verified success and
+not a business rejection. A `FAILED` outcome (invalid payload, conflicting
+duplicate) still completes as `failed`.
+
+Events: `recovery.swept` (counts), `recovery.escalated_exhausted` (warning when
+the sweep escalated anything), `worker.escalated` (per receipt), and
+`recovery.sweep_failed` (the sweep could not run; intake continues, because a
+recovery problem must not block new work).
 
 ## Configuration
 

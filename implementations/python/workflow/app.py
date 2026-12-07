@@ -17,12 +17,14 @@ from typing import TextIO
 from fastapi import FastAPI
 from flowbench.config import ProfileConfig, load_profile
 from flowbench.db import ROLE_APP, ensure_env_loaded, role_dsn
+from flowbench.logging import get_logger
 from psycopg_pool import ConnectionPool
 
 from implementations.python.adapters import AdapterSettings
 from implementations.python.ingestion import (
     IngestionSettings,
     PostgresReceiptStore,
+    RecoverySweeper,
     create_app,
 )
 from implementations.python.workflow.processor import WorkflowProcessor
@@ -55,6 +57,7 @@ def create_workflow_app(
         max_size=ingest_settings.http_pool_size + ingest_settings.worker_count,
         open=False,
     )
+    store = PostgresReceiptStore(pool)
     runtime = AsyncRuntime()
     processor = WorkflowProcessor(
         settings=adapter_settings,
@@ -62,9 +65,17 @@ def create_workflow_app(
         runtime=runtime,
         scenario=os.environ.get("FLOWBENCH_SCENARIO") or None,
     )
+    sweeper = RecoverySweeper(store=store, max_attempts=ingest_settings.max_attempts)
 
     def startup() -> None:
         pool.open()
+        # The sweep runs before the worker claims anything: an event that has
+        # already spent every generation is escalated once, deterministically,
+        # instead of being handed an unusable extra generation.
+        try:
+            sweeper.run()
+        except Exception:
+            get_logger("python-workflow").exception("recovery.sweep_failed")
         processor.start()
 
     def shutdown() -> None:
@@ -72,7 +83,7 @@ def create_workflow_app(
         pool.close()
 
     return create_app(
-        store=PostgresReceiptStore(pool),
+        store=store,
         processor=processor,
         settings=ingest_settings,
         log_stream=log_stream,

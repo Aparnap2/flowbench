@@ -49,6 +49,28 @@ class InvalidEventError(ValueError):
 
 
 @dataclass(frozen=True)
+class RecoverySweep:
+    """Outcome of one startup/recovery sweep of open receipts.
+
+    The sweep never guesses about work it cannot see. It only escalates
+    receipts that have already used every allowed worker generation and are
+    not currently being processed; everything else it counts so the evidence
+    shows why it was left alone.
+    """
+
+    escalated: int = 0
+    claimable: int = 0
+    active_claims: int = 0
+    stale_claims: int = 0
+    open_total: int = 0
+
+    def __post_init__(self) -> None:
+        for name in ("escalated", "claimable", "active_claims", "stale_claims", "open_total"):
+            if getattr(self, name) < 0:
+                raise ValueError(f"{name} must be >= 0")
+
+
+@dataclass(frozen=True)
 class IngestionSettings:
     """Runtime limits for intake and the bounded worker pool."""
 
@@ -165,6 +187,8 @@ class ReceiptStore(Protocol):
     def complete(self, claim: ClaimedReceipt, terminal_status: TerminalStatus) -> bool: ...
 
     def release(self, claim: ClaimedReceipt) -> bool: ...
+
+    def sweep_recovery(self, *, max_attempts: int) -> RecoverySweep: ...
 
     def open_receipt_count(self, run_id: str | None = None) -> int: ...
 

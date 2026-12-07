@@ -198,7 +198,12 @@ class ReceiptWorker:
         duration_ms = round((time.monotonic() - started) * 1000.0, 3)
         if outcome is ProcessResult.RETRY:
             if claim.attempt >= self._settings.max_attempts:
-                self._complete(claim, "failed", duration_ms, reason="retry_exhausted")
+                # Every allowed generation is spent and the work never reached
+                # a business outcome. That is an operational escalation, not a
+                # verified success and not a business rejection: a human must
+                # look at it. `failed` stays reserved for non-retryable
+                # business outcomes (invalid payload, conflicting duplicate).
+                self._complete(claim, "escalated", duration_ms, reason="retry_exhausted")
                 return
             try:
                 released = self._store.release(claim)
@@ -243,6 +248,13 @@ class ReceiptWorker:
             if terminal_status == "failed":
                 _log().warning(
                     "worker.failed",
+                    attempt=claim.attempt,
+                    duration_ms=duration_ms,
+                    reason=reason,
+                )
+            elif terminal_status == "escalated":
+                _log().warning(
+                    "worker.escalated",
                     attempt=claim.attempt,
                     duration_ms=duration_ms,
                     reason=reason,

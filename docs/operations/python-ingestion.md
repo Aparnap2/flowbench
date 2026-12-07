@@ -92,7 +92,8 @@ def processor(claim: ClaimedReceipt) -> ProcessResult | None: ...
 - `None` / `SUCCESS` → receipt `success`, execution `completed`
 - `FAILED` → receipt `failed`, execution `failed`
 - `ESCALATED` → receipt `escalated`, execution `escalated`
-- `RETRY` → release to `queued` until `max_attempts`, then `failed`
+- `RETRY` → release to `queued`; on the last generation the receipt becomes
+  `escalated` (`retry_exhausted`), never `success` and never `failed`
 - an unexpected handler exception is treated as `RETRY` and logged with
   `error_class`
 
@@ -127,6 +128,8 @@ Every record carries `run_id`, `event_id`, `execution_id`, `correlation_id`,
 | `worker.dispatched` | task submitted under a capacity permit |
 | `worker.completed` | terminal state written |
 | `worker.failed` | terminal `failed` (also counted by `worker.completed`) |
+| `worker.escalated` | terminal `escalated` (degraded enrichment or exhausted retries) |
+| `recovery.swept` | startup sweep counts |
 | `worker.released` | retryable claim returned to the queue |
 | `worker.fenced` | a stale generation tried to finish or release |
 

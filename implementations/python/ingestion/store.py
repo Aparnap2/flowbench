@@ -20,6 +20,7 @@ from implementations.python.ingestion.models import (
     AcceptResult,
     ClaimedReceipt,
     ReceiptStoreError,
+    RecoverySweep,
     TerminalStatus,
 )
 
@@ -249,6 +250,118 @@ class PostgresReceiptStore:
                 return updated is not None
         except psycopg.Error as exc:
             raise ReceiptStoreError("receipt release failed") from exc
+
+    def sweep_recovery(self, *, max_attempts: int) -> RecoverySweep:
+        """Escalate exhausted open receipts and report the rest.
+
+        A receipt is escalated only when it is open, has no active claim, and
+        has already consumed every allowed worker generation. An in-flight
+        claim (unexpired lease) is never touched, even on its last generation:
+        it may still reach a terminal state. The escalation writes the
+        execution state and the terminal receipt in one transaction, so a
+        crash mid-sweep leaves nothing half-escalated.
+        """
+
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be >= 1")
+        try:
+            with self._pool.connection() as conn, conn.transaction():
+                escalated = conn.execute(
+                    """
+                    WITH exhausted AS (
+                        SELECT s.run_id, s.event_id
+                        FROM app.execution_state AS s
+                        JOIN app.ingest_receipts AS r
+                          ON r.run_id = s.run_id AND r.event_id = s.event_id
+                        WHERE r.terminal_status IS NULL
+                          AND s.state IN ('queued', 'claimed')
+                          AND s.attempt >= %(max_attempts)s
+                          AND (
+                              s.state = 'queued'
+                              OR s.lease_expires_at IS NULL
+                              OR s.lease_expires_at <= clock_timestamp()
+                          )
+                        FOR UPDATE OF s
+                    ), escalated_state AS (
+                        UPDATE app.execution_state AS s
+                        SET state = 'escalated',
+                            lease_expires_at = NULL,
+                            updated_at = clock_timestamp()
+                        FROM exhausted AS e
+                        WHERE s.run_id = e.run_id AND s.event_id = e.event_id
+                        RETURNING s.run_id, s.event_id
+                    )
+                    UPDATE app.ingest_receipts AS r
+                    SET terminal_status = 'escalated',
+                        terminal_at = clock_timestamp()
+                    FROM escalated_state AS e
+                    WHERE r.run_id = e.run_id
+                      AND r.event_id = e.event_id
+                      AND r.terminal_status IS NULL
+                    RETURNING 1
+                    """,
+                    {"max_attempts": max_attempts},
+                ).fetchall()
+                counts = conn.execute(
+                    """
+                    SELECT
+                        count(*) FILTER (
+                            WHERE NOT EXISTS (
+                                SELECT 1
+                                FROM app.execution_state AS s
+                                WHERE s.run_id = r.run_id
+                                  AND s.event_id = r.event_id
+                                  AND (
+                                      s.state IN ('completed', 'failed', 'escalated')
+                                      OR (
+                                          s.state = 'claimed'
+                                          AND s.lease_expires_at IS NOT NULL
+                                          AND s.lease_expires_at > clock_timestamp()
+                                      )
+                                  )
+                            )
+                        ) AS claimable,
+                        count(*) FILTER (
+                            WHERE EXISTS (
+                                SELECT 1
+                                FROM app.execution_state AS s
+                                WHERE s.run_id = r.run_id
+                                  AND s.event_id = r.event_id
+                                  AND s.state = 'claimed'
+                                  AND s.lease_expires_at IS NOT NULL
+                                  AND s.lease_expires_at > clock_timestamp()
+                            )
+                        ) AS active_claims,
+                        count(*) FILTER (
+                            WHERE EXISTS (
+                                SELECT 1
+                                FROM app.execution_state AS s
+                                WHERE s.run_id = r.run_id
+                                  AND s.event_id = r.event_id
+                                  AND s.state = 'claimed'
+                                  AND (
+                                      s.lease_expires_at IS NULL
+                                      OR s.lease_expires_at <= clock_timestamp()
+                                  )
+                            )
+                        ) AS stale_claims,
+                        count(*) AS open_total
+                    FROM app.ingest_receipts AS r
+                    WHERE r.terminal_status IS NULL
+                    """
+                ).fetchone()
+        except psycopg.Error as exc:
+            raise ReceiptStoreError("recovery sweep failed") from exc
+        claimable, active_claims, stale_claims, open_total = (
+            int(value) for value in (counts or (0, 0, 0, 0))
+        )
+        return RecoverySweep(
+            escalated=len(escalated),
+            claimable=claimable,
+            active_claims=active_claims,
+            stale_claims=stale_claims,
+            open_total=open_total,
+        )
 
     def open_receipt_count(self, run_id: str | None = None) -> int:
         """Number of receipts that have not reached a terminal status."""
