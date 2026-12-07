@@ -96,6 +96,16 @@ def processor(claim: ClaimedReceipt) -> ProcessResult | None: ...
 - an unexpected handler exception is treated as `RETRY` and logged with
   `error_class`
 
+Task 5.3 supplies the real processor and a composed app:
+
+```
+uvicorn implementations.python.workflow.app:create_workflow_app_from_env --factory
+```
+
+See [`python-workflow.md`](./python-workflow.md) for the enrichment → qualify →
+CRM flow, the frozen record projection, and the degraded/escalated path. The
+composed app reuses this worker, receipt store, and pool unchanged.
+
 Tests inject an idempotent handler that writes a business-effect row with
 `ON CONFLICT DO NOTHING`, which is the same guarantee the CRM simulator
 provides.

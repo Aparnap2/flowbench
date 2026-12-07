@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import TextIO, cast
 
@@ -50,6 +50,8 @@ def create_app(
     processor: Processor | None = None,
     settings: IngestionSettings | None = None,
     log_stream: TextIO | None = None,
+    on_startup: Callable[[], None] | None = None,
+    on_shutdown: Callable[[], None] | None = None,
 ) -> FastAPI:
     """Build the ingestion app.
 
@@ -57,6 +59,11 @@ def create_app(
     pool is created from ``dsn`` (or ``FLOWBENCH_APP_DSN`` / the app role DSN).
     A worker is started only when a ``processor`` is supplied; without one the
     API accepts durable receipts and leaves them open for a later worker.
+
+    ``on_startup`` runs before the worker starts and ``on_shutdown`` after it
+    stops. A composed app (task 5.3) uses them to open its own pool and to
+    start/stop the processor's async runtime without this module needing to
+    know about either.
     """
 
     if store is not None and dsn is not None:
@@ -88,6 +95,8 @@ def create_app(
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if pool is not None:
             pool.open()
+        if on_startup is not None:
+            on_startup()
         if worker is not None:
             worker.start()
         try:
@@ -95,6 +104,8 @@ def create_app(
         finally:
             if worker is not None:
                 worker.stop()
+            if on_shutdown is not None:
+                on_shutdown()
             if pool is not None:
                 pool.close()
 
