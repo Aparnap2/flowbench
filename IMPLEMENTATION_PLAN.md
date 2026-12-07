@@ -18,12 +18,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 
 | Metric | Value |
 |---|---|
-| Total tasks | 66 |
+| Total tasks | 68 |
 | Completed | 21 |
-| In progress | 0 |
-| Remaining | 45 |
-| Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **5.1 Ingestion API** (Phase 2; 3.6 exit gate passed) |
+| In progress | 1 |
+| Remaining | 46 |
+| Current milestone | **M2 — Python implementation** |
+| Next task | **5.1 Ingestion API** (in progress; Phase 2) |
 | Last commit | task 3.6 — scenario suite + Phase 3 exit gate |
 
 Milestones:
@@ -139,6 +139,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D80 | Verifier dimensions + catalogue-paired expectations | Business/audit/telemetry reported separately; successful enrichment attempts pair with fixed-catalogue payloads by domain (request logs store no bodies); audit replayed through shared `decide()` mapping. | Keeps the oracle independent of the state it checks and prevents missing telemetry from masquerading as full verification. |
 | D81 | Fault selection is attempt-window deterministic | Enrichment/CRM faults key on (scenario, attempt) windows from frozen configs; seed stamps fault IDs/lifecycle provenance. Lifecycle evidence is controller-recorded in `bench.fault_events`. | Window rules make injected conditions identical under any scheduling/concurrency, which seed-only randomness over events would not guarantee; separating injection from recovery keeps both implementations measured against the same external conditions. |
 | D82 | Fault state is reconciled, expiring, and fail-closed | `reconcile_crm_faults` compares armed rules to expectations and clears stale/expired ones; read/delete failures raise `FaultStateUnavailableError`. Hooks carry optional `expires_at`; re-activation with conflicting content raises; the scenario matrix freezes expected verifier classification for all twelve scenarios. | Seed-only determinism does not protect later runs from a stale hook left by a crashed controller. Expiry plus reconciliation makes cleanup observable and bounds contamination; rejecting contradictory lifecycle transitions prevents idempotency from masking a changed condition. |
+| D83 | Python is validated end to end before n8n workflow logic starts | Gates P1/P2 in the sequencing section: Python must pass 5.8, n8n must pass 6.8, before comparative execution. Only infrastructure (6.1) and analysis (8.1) may run in parallel. Contract/oracle/budget/fault changes are methodology changes, never implementation conveniences. | A reference implementation exercised against the frozen contracts gives the harness a known-good subject, but validating it before building the second implementation prevents the first from silently becoming the de facto rulebook. Serial gates keep benchmark bias out of the measurement path. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -598,6 +599,22 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: INTEGRATION.
   - Depends: 4.1, 0.4.
 
+### Execution sequencing (Phase 2 onward)
+
+The implementation order is deliberately serial on the critical path, with
+only infrastructure work allowed to run in parallel. Frozen contracts remain
+authoritative; a change here is a benchmark methodology change, not an
+implementation convenience.
+
+| Gate | Rule |
+|---|---|
+| **P1** | Python must pass its end-to-end verifier gate (5.8) before any n8n workflow logic (6.2+) starts. Only 6.1 infrastructure (pinned service, separate DB, import scaffolding) may proceed in parallel. |
+| **P2** | n8n must pass its end-to-end verifier gate (6.8) before comparative benchmark execution (7.2+). 7.1's remaining container-lifecycle actions and 8.1's ledger model may proceed in parallel. |
+| **P3** | No comparison run may use different retry/timeout budgets, fault definitions, dataset hashes, qualification rules, CRM ordering, or verifier acceptance rules for either implementation. |
+
+Parallel-safe independent work: 6.1 (infra only), 8.1 (cost ledger model from
+existing logs), docs, 0.6 repository hygiene, and the optional 3.3 stub.
+
 ### M2 — Python implementation
 
 - [ ] **5.1 Ingestion API**
@@ -606,15 +623,15 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: UNIT.
   - Depends: 1.4, 0.5.
 
-- [ ] **5.2 Adapters + bounded retry/timeout**
-  - Scope: protocols for enrichment/CRM; httpx async clients; explicit connect/read timeouts; max 3 attempts; exponential backoff + jitter; error taxonomy (D34); correlation + attempt headers.
-  - Acceptance: respx tests prove attempt counts, backoff bounds, `Retry-After` handling, permanent-failure stop; no unbounded retry.
+- [ ] **5.2 Adapters + bounded retry/timeout (enrichment + CRM)**
+  - Scope: protocols for enrichment and CRM; httpx async clients; explicit connect/read/total timeouts from the profile; max 3 attempts; exponential backoff + jitter; `Retry-After`; error taxonomy (D34); correlation + attempt headers on every call.
+  - Acceptance: respx tests prove attempt counts, backoff bounds, `Retry-After` handling, permanent-failure stop; no unbounded retry; timeouts come from the same profile both implementations use.
   - Test phase: UNIT.
   - Depends: 5.1.
 
-- [ ] **5.3 Idempotency & durable state**
-  - Scope: `execution_state` upsert with `UNIQUE(run_id, event_id)`; DB transactions; duplicate delivery returns prior result; repeat-lead convergence via CRM last-write-wins.
-  - Acceptance: concurrent duplicate deliveries → one CRM write; crash between steps resumes; no in-memory-only state.
+- [ ] **5.3 Workflow processing: qualification, CRM sync, idempotency**
+  - Scope: worker pipeline — enrich (5.2) → `qualify()` from the frozen contract → CRM upsert; `execution_state` upsert with `UNIQUE(run_id, event_id)`; DB transactions; duplicate delivery returns the prior result; repeat-lead convergence via CRM last-write-wins; degraded `needs_review`/`escalated` path when enrichment is unavailable.
+  - Acceptance: concurrent duplicate deliveries → one CRM write; crash between steps resumes; no in-memory-only state; qualification/business rules are imported from `flowbench.contract`, never re-implemented here.
   - Test phase: INTEGRATION.
   - Depends: 5.2, 0.4.
 
@@ -641,6 +658,12 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Acceptance: unit < 60s; integration via compose gate; fault matrix green; no duplicate rows.
   - Test phase: UNIT + INTEGRATION.
   - Depends: 5.6, 3.5.
+
+- [ ] **5.8 Python end-to-end verifier gate**
+  - Scope: drive the complete Python implementation through the `none` scenario plus the fault matrix on the frozen workload; ingest simulator logs; run the independent verifier (`verification/v1`); assert expected classifications and zero duplicate rows.
+  - Acceptance: Python passes before n8n workflow logic begins; evidence archived under `reports/`; any mismatch fixed in Python or the harness — never by loosening the oracle.
+  - Test phase: INTEGRATION.
+  - Depends: 5.7.
 
 ### M3 — n8n implementation
 
@@ -686,13 +709,19 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: DOCS.
   - Depends: 6.5, 6.6.
 
+- [ ] **6.8 n8n end-to-end verifier gate**
+  - Scope: same evidence pipeline as 5.8, for n8n; compare its `verification/v1` classifications against the frozen scenario matrix.
+  - Acceptance: n8n passes independently before any comparative benchmark run (gate P2); no implementation-specific oracle changes.
+  - Test phase: INTEGRATION.
+  - Depends: 6.7, 5.8.
+
 ### M4 — Controller, ledger, metrics, reports
 
-- [ ] **7.1 Fault injector**
-  - Scope: `benchmark/fault_injector.py` — scenario registry; Mockoon env restart; CRM fault admin calls; duplicate delivery; container restart; `fault_events`; log ingestion hooks.
-  - Acceptance: each scenario reproducible by `(scenario, seed)`; observed vs expected recorded; setup excluded from measurement window.
+- [ ] **7.1 Fault injector (engine delivered; wire runtime actions)**
+  - Scope: the registry, deterministic selection, CRM hooks, Mockoon envs, lifecycle persistence, and cleanup already exist (3.5/3.6). Remaining: container lifecycle actions for worker/main/Redis interruption and crash-after-write, delivery multiplication in the controller, setup excluded from the measurement window, and log-ingestion hooks.
+  - Acceptance: each scenario reproducible by `(scenario, seed)`; controller-side observed vs expected evidence recorded; setup excluded from measurement window.
   - Test phase: INTEGRATION.
-  - Depends: 3.5, 0.3.
+  - Depends: 3.5, 3.6, 0.3.
 
 - [ ] **7.2 Benchmark controller**
   - Scope: reset → generate dataset → apply scenario → drive load with concurrency → wait/drain → ingest logs → verify → persist results; targets `python|n8n|both`.
@@ -920,3 +949,4 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 4.3 completed: verifier CLI + verification/v1. Canonical byte-stable JSON (schema_versioned, strict committed schema validated in tests), frozen exit codes 0/1/2 distinguishing acceptable / not-acceptable / no-report, manifest-hash checking, optional receipt evidence and controller-side persistence. Independent-consumer standard met: acceptability, every violation, and statuses are decidable from the JSON alone. 282 unit + 49 integration overall. |
 | 2026-12-05 | Task 3.5 completed: deterministic fault engine. Registry over all 12 frozen configs; pure attempt-window selection + seed-stamped fault IDs; all six Mockoon scenario envs generated and live-probed; token-protected CRM fault hooks (fail-closed) scoped by run/event/attempt; selected→activated→observed→cleared lifecycle persisted controller-side in bench.fault_events. 293 unit + 54 integration overall. |
 | 2026-12-07 | Task 3.6 completed: twelve-scenario matrix + Phase 3 exit gate. Consolidated run executes every scenario against real PostgreSQL + CRM simulator, records complete fault lifecycles, runs the independent verifier, validates strict `verification/v1`, and proves clean state between runs. Added rule expiry, clear-all, fail-closed reconciliation, and conflicting re-activation detection. 307 unit + 62 integration green. |
+| 2026-12-07 | Task breakdown refined for Phase 2+: added explicit qualification/CRM-sync scope to 5.3, added Python and n8n end-to-end verifier gates (5.8, 6.8), documented P1/P2/P3 sequencing, and marked 7.1's engine work delivered with only runtime actions remaining. Total 68 tasks; 5.1 in progress. |
