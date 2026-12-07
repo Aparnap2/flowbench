@@ -18,13 +18,13 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 
 | Metric | Value |
 |---|---|
-| Total tasks | 68 |
-| Completed | 21 |
-| In progress | 1 |
-| Remaining | 46 |
+| Total tasks | 69 |
+| Completed | 22 |
+| In progress | 0 |
+| Remaining | 47 |
 | Current milestone | **M2 — Python implementation** |
-| Next task | **5.1 Ingestion API** (in progress; Phase 2) |
-| Last commit | task 3.6 — scenario suite + Phase 3 exit gate |
+| Next task | **5.2 Adapters + bounded retry/timeout** (Phase 2) |
+| Last commit | task 5.1 — durable ingestion API |
 
 Milestones:
 
@@ -593,9 +593,9 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: INTEGRATION.
   - Depends: 4.2.
 
-- [ ] **4.4 Run isolation & reset harness**
-  - Scope: reset `sim`/`app`/`bench` per run; `run_id` scoping; verify no cross-run rows; reuse the same dataset across implementations.
-  - Acceptance: run Python then n8n on the same dataset; zero leakage; verifier sees only the current run; test fails if reset is skipped.
+- [ ] **4.4 Run isolation & reset harness (implementation-neutral contract)**
+  - Scope: reset `sim`/`app`/`bench` per run; enforce `run_id` scoping for any implementation; detect cross-run rows; reuse the same dataset across implementations. The contract must not encode Python- or n8n-specific state assumptions — it applies identically to any implementation writing the shared schemas.
+  - Acceptance: run Python then n8n on the same dataset; zero leakage; verifier sees only the current run; repeatability holds across resets; the test fails if reset is skipped or if a run leaks into another.
   - Test phase: INTEGRATION.
   - Depends: 4.1, 0.4.
 
@@ -617,11 +617,13 @@ existing logs), docs, 0.6 repository hygiene, and the optional 3.3 stub.
 
 ### M2 — Python implementation
 
-- [ ] **5.1 Ingestion API**
-  - Scope: `POST /webhook/lead`; validate/normalize; persist `ingest_receipts` **before** 202; enqueue to bounded worker pool; reject invalid with 422 + reason; structured logs.
-  - Acceptance: valid → 202 + receipt; invalid → 422; duplicate delivery idempotent; no business logic in the route.
-  - Test phase: UNIT.
+- [x] **5.1 Ingestion API** — ✅ DONE (2026-12-07)
+  - Scope: `POST /webhook/lead`; validate/normalize; persist `ingest_receipts` **before** 202; bounded worker dispatch; reject invalid with 422 + stable reason; structured logs. HTTP semantics: new receipt → 202; same event + same canonical hash → 202 with the same `receipt_id`; same event + different hash → 409; invalid payload → 422; receipt persistence failure → 503.
+  - Claim semantics: atomic claim commits **before** processing (no open transaction around the handler); `execution_state` records `state`, `attempt` (fencing generation), `worker_id`, `claimed_at`, `lease_expires_at`; a crashed worker's lease expires and the receipt becomes reclaimable; a stale worker's completion is rejected by fencing; workers acquire execution capacity before claiming; the in-memory signal queue is bounded hints only.
+  - Acceptance: valid → 202 + durable receipt; invalid → 422; duplicate idempotent; conflict explicit; killed API between receipt commit and processing is recovered after restart; killed worker after claim is reclaimed after lease expiry and yields one business effect; no business logic in the route.
+  - Test phase: UNIT + INTEGRATION.
   - Depends: 1.4, 0.5.
+  - Evidence: migration `0008_ingest_claims.sql` (stable `receipt_id`, canonical `payload_json`, claim `worker_id`/`claimed_at`/`lease_expires_at`, fencing `attempt`); `implementations/python/ingestion/` (FastAPI route, PostgreSQL receipt store, bounded worker); 10 unit + 6 integration tests, including real SIGKILL after receipt commit and after claim; stale-worker late effect remains one business row; docs at `docs/operations/python-ingestion.md`.
 
 - [ ] **5.2 Adapters + bounded retry/timeout (enrichment + CRM)**
   - Scope: protocols for enrichment and CRM; httpx async clients; explicit connect/read/total timeouts from the profile; max 3 attempts; exponential backoff + jitter; `Retry-After`; error taxonomy (D34); correlation + attempt headers on every call.
@@ -654,10 +656,10 @@ existing logs), docs, 0.6 repository hygiene, and the optional 3.3 stub.
   - Depends: 5.3.
 
 - [ ] **5.7 Python test suite (unit, integration, faults)**
-  - Scope: tests for 5.1–5.6; mocked HTTP boundary; real Mockoon + CRM + Postgres; all 7 fault scenarios.
-  - Acceptance: unit < 60s; integration via compose gate; fault matrix green; no duplicate rows.
+  - Scope: tests for 5.1–5.6; mocked HTTP boundary; real Mockoon + CRM + Postgres; all 12 frozen scenarios; metrics assertions included (5.5 is part of the Python acceptance criteria, not optional).
+  - Acceptance: unit < 60s; integration via compose gate; fault matrix green; no duplicate rows; recovery and escalation are exercised before the verifier gate (P1).
   - Test phase: UNIT + INTEGRATION.
-  - Depends: 5.6, 3.5.
+  - Depends: 5.4, 5.5, 5.6, 3.5.
 
 - [ ] **5.8 Python end-to-end verifier gate**
   - Scope: drive the complete Python implementation through the `none` scenario plus the fault matrix on the frozen workload; ingest simulator logs; run the independent verifier (`verification/v1`); assert expected classifications and zero duplicate rows.
@@ -753,11 +755,17 @@ existing logs), docs, 0.6 repository hygiene, and the optional 3.3 stub.
   - Test phase: INTEGRATION.
   - Depends: 7.2.
 
-- [ ] **8.1 Cost ledger**
-  - Scope: derive `cost_records` from `sim.simulator_request_log` + measured infra wall-clock + manual labor; assumptions version; D26 algebra; raw usage separated from dollars.
-  - Acceptance: totals reconcile with raw call counts; no double counting; re-pricing without re-running.
+- [ ] **8.1a Cost ledger model (parallel-safe)**
+  - Scope: ledger event schema, usage→dollar formulas, D26 algebra, assumptions versioning, raw usage separated from dollars; table-driven unit tests with fixture logs.
+  - Acceptance: totals reconcile with raw call counts in fixtures; no double counting; re-pricing without re-running; no dependency on the controller.
   - Test phase: UNIT.
-  - Depends: 7.2, 0.4.
+  - Depends: 0.4.
+
+- [ ] **8.1b Cost ledger controller integration**
+  - Scope: derive `cost_records` from live `sim.simulator_request_log` + measured infra wall-clock + manual labor for a completed run; persist and expose through reports.
+  - Acceptance: live totals reconcile with logged calls; unmatched calls = 0; re-pricing a stored run is possible without re-executing.
+  - Test phase: INTEGRATION.
+  - Depends: 8.1a, 7.2.
 
 - [ ] **8.2 Economic metrics**
   - Scope: total/API/infra/retry/failure/human/maintenance cost; cost per verified outcome; cost per attempted event; null-safe division; failure cost.
@@ -950,3 +958,5 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 3.5 completed: deterministic fault engine. Registry over all 12 frozen configs; pure attempt-window selection + seed-stamped fault IDs; all six Mockoon scenario envs generated and live-probed; token-protected CRM fault hooks (fail-closed) scoped by run/event/attempt; selected→activated→observed→cleared lifecycle persisted controller-side in bench.fault_events. 293 unit + 54 integration overall. |
 | 2026-12-07 | Task 3.6 completed: twelve-scenario matrix + Phase 3 exit gate. Consolidated run executes every scenario against real PostgreSQL + CRM simulator, records complete fault lifecycles, runs the independent verifier, validates strict `verification/v1`, and proves clean state between runs. Added rule expiry, clear-all, fail-closed reconciliation, and conflicting re-activation detection. 307 unit + 62 integration green. |
 | 2026-12-07 | Task breakdown refined for Phase 2+: added explicit qualification/CRM-sync scope to 5.3, added Python and n8n end-to-end verifier gates (5.8, 6.8), documented P1/P2/P3 sequencing, and marked 7.1's engine work delivered with only runtime actions remaining. Total 68 tasks; 5.1 in progress. |
+| 2026-12-07 | Plan corrections: 5.7 now depends on 5.4/5.5/5.6/3.5 (metrics explicitly in Python acceptance); 8.1 split into parallel-safe 8.1a model and 8.1b controller integration; 4.4 isolation contract made implementation-neutral; 5.1 acceptance now requires durable lease claims, fencing, capacity-before-claim, and both crash modes. 69 tasks. |
+| 2026-12-07 | 5.1 ingestion API | A receipt acknowledged with 202 must carry enough work to recover after the API process is gone: `payload_json` is as essential as the hash. Claim state belongs in a committed row (`worker_id`, `claimed_at`, `lease_expires_at`, fencing `attempt`), never in an open transaction or an in-memory queue; capacity must be acquired before the claim so "claimed" never means "waiting internally". The subprocess SIGKILL tests are the only ones that proved the durable path: in-process worker tests pass even if the payload was never persisted. |

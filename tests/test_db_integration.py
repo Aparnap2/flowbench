@@ -275,13 +275,13 @@ def test_clean_database_initializes_on_postgres_17(scratch: Scratch) -> None:
 def test_migrations_are_repeatable(scratch: Scratch) -> None:
     result = apply_migrations(dsn=scratch.admin_dsn, provision=True)
     assert result.applied == ()
-    assert result.already_applied == 7
+    assert result.already_applied == 8
 
     with _connect(scratch.admin_dsn) as conn:
         rows = conn.execute(
             "SELECT version, count(*) FROM bench.schema_migrations GROUP BY version ORDER BY version"
         ).fetchall()
-    assert rows == [(version, 1) for version in range(1, 8)]
+    assert rows == [(version, 1) for version in range(1, 9)]
 
 
 def test_changed_migration_is_rejected(scratch: Scratch) -> None:

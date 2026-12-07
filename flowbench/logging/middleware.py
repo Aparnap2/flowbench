@@ -50,7 +50,11 @@ class CorrelationMiddleware:
 
         async def send_with_correlation(message: Message) -> None:
             if message["type"] == "http.response.start":
-                MutableHeaders(scope=message).append(CORRELATION_HEADER, correlation_id)
+                headers = MutableHeaders(scope=message)
+                # A route may derive the final ID from the request body; keep
+                # its value instead of appending a second header.
+                if CORRELATION_HEADER not in headers:
+                    headers.append(CORRELATION_HEADER, correlation_id)
             await send(message)
 
         try:
