@@ -147,6 +147,9 @@ recovery problem must not block new work).
 | `FLOWBENCH_APP_DSN` | App-role database connection |
 | `FLOWBENCH_INGEST_*` | Worker limits from task 5.1 |
 
+`GET /metrics` on this app reports ingest, worker, adapter, and recovery
+metrics — see [`python-metrics.md`](./python-metrics.md).
+
 Run the composed app with:
 
 ```bash

@@ -29,6 +29,7 @@ from implementations.python.ingestion.models import (
     ReceiptStoreError,
     TerminalStatus,
 )
+from implementations.python.metrics import DEFAULT_METRICS, Metrics
 
 
 def _log() -> FilteringBoundLogger:
@@ -52,10 +53,12 @@ class ReceiptWorker:
         store: ReceiptStore,
         processor: Processor,
         settings: IngestionSettings,
+        metrics: Metrics | None = None,
     ) -> None:
         self._store = store
         self._processor = processor
         self._settings = settings
+        self._metrics = metrics if metrics is not None else DEFAULT_METRICS
         self._worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
         self._capacity = threading.BoundedSemaphore(settings.worker_count)
         self._signals: queue.Queue[None] = queue.Queue(maxsize=settings.signal_queue_size)
@@ -148,6 +151,7 @@ class ReceiptWorker:
                 self._capacity.release()
                 self._wait_for_signal()
                 continue
+            self._metrics.worker_claim(run_id=claim.run_id)
             _log().info(
                 "worker.claimed",
                 attempt=claim.attempt,
@@ -171,6 +175,7 @@ class ReceiptWorker:
     def _process(self, claim: ClaimedReceipt) -> None:
         started = time.monotonic()
         execution_id = f"{claim.run_id}:{claim.event_id}:{claim.attempt}"
+        self._metrics.worker_in_flight_delta(run_id=claim.run_id, delta=1)
         try:
             with correlate(
                 run_id=claim.run_id,
@@ -192,6 +197,7 @@ class ReceiptWorker:
                 except Exception:
                     _log().exception("worker.finish_failed")
         finally:
+            self._metrics.worker_in_flight_delta(run_id=claim.run_id, delta=-1)
             self._capacity.release()
 
     def _finish(self, claim: ClaimedReceipt, outcome: ProcessResult, started: float) -> None:
@@ -211,9 +217,11 @@ class ReceiptWorker:
                 _log().exception("worker.release_failed")
                 return
             if released:
+                self._metrics.worker_release(run_id=claim.run_id)
                 _log().info("worker.released", attempt=claim.attempt, duration_ms=duration_ms)
                 self.notify()
             else:
+                self._metrics.worker_fence(run_id=claim.run_id, phase="release")
                 _log().warning("worker.fenced", attempt=claim.attempt, phase="release")
             return
 
@@ -238,6 +246,11 @@ class ReceiptWorker:
             _log().exception("worker.completion_failed", terminal_status=terminal_status)
             return
         if completed:
+            self._metrics.worker_completion(
+                run_id=claim.run_id,
+                status=terminal_status,
+                duration_seconds=duration_ms / 1000.0,
+            )
             _log().info(
                 "worker.completed",
                 terminal_status=terminal_status,
@@ -260,6 +273,7 @@ class ReceiptWorker:
                     reason=reason,
                 )
         else:
+            self._metrics.worker_fence(run_id=claim.run_id, phase="complete")
             _log().warning("worker.fenced", attempt=claim.attempt, phase="complete")
 
     def _safe_release(self, claim: ClaimedReceipt) -> None:

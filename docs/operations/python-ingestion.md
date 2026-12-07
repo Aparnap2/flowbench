@@ -107,6 +107,9 @@ See [`python-workflow.md`](./python-workflow.md) for the enrichment → qualify 
 CRM flow, the frozen record projection, and the degraded/escalated path. The
 composed app reuses this worker, receipt store, and pool unchanged.
 
+`GET /metrics` exposes the Prometheus tree described in
+[`python-metrics.md`](./python-metrics.md).
+
 Tests inject an idempotent handler that writes a business-effect row with
 `ON CONFLICT DO NOTHING`, which is the same guarantee the CRM simulator
 provides.

@@ -52,6 +52,7 @@ from implementations.python.ingestion.models import (
     ClaimedReceipt,
     ProcessResult,
 )
+from implementations.python.metrics import DEFAULT_METRICS, Metrics
 from implementations.python.workflow.record import (
     QualificationStatus,
     build_crm_record,
@@ -108,11 +109,13 @@ class WorkflowProcessor:
         records: ExecutionRecordStore,
         runtime: AsyncRuntime,
         scenario: str | None = None,
+        metrics: Metrics | None = None,
     ) -> None:
         self._settings = settings
         self._records = records
         self._runtime = runtime
         self._scenario = scenario
+        self._metrics = metrics if metrics is not None else DEFAULT_METRICS
         self._max_attempts = settings.retry.max_attempts
         self._lock = threading.Lock()
         self._started = False
@@ -236,6 +239,7 @@ class WorkflowProcessor:
             attempt_start=attempt_start,
             scenario=self._scenario,
         )
+        self._record_adapter(claim.run_id, "enrichment", enrichment_result)
         enrichment = enrichment_result.value if enrichment_result.completed else None
         qualification_status, enrichment_error = self._classify(enrichment_result, enrichment)
 
@@ -255,7 +259,19 @@ class WorkflowProcessor:
             attempt_start=attempt_start,
             scenario=self._scenario,
         )
+        self._record_adapter(claim.run_id, "crm", crm_result)
         return self._decide(crm_result, enrichment, enrichment_error)
+
+    def _record_adapter(self, run_id: str, adapter: str, result: AdapterResult[object]) -> None:
+        duration_seconds = sum(attempt.duration_ms for attempt in result.attempts) / 1000.0
+        self._metrics.adapter_call(
+            run_id=run_id,
+            adapter=adapter,
+            status=result.status.value,
+            attempts=len(result.attempts),
+            duration_seconds=duration_seconds,
+            failure_kind=result.failure.kind.value if result.failure is not None else None,
+        )
 
     def _classify(
         self,

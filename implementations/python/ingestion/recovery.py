@@ -26,6 +26,7 @@ from flowbench.logging import get_logger
 from structlog.typing import FilteringBoundLogger
 
 from implementations.python.ingestion.models import ReceiptStore, RecoverySweep
+from implementations.python.metrics import DEFAULT_METRICS, Metrics
 
 __all__ = ["RecoverySweeper"]
 
@@ -42,9 +43,13 @@ class RecoverySweeper:
 
     store: ReceiptStore
     max_attempts: int
+    metrics: Metrics | None = None
 
     def run(self) -> RecoverySweep:
         result = self.store.sweep_recovery(max_attempts=self.max_attempts)
+        (self.metrics if self.metrics is not None else DEFAULT_METRICS).recovery_sweep(
+            run_id="", escalated=result.escalated, open_total=result.open_total
+        )
         _log().info(
             "recovery.swept",
             escalated=result.escalated,

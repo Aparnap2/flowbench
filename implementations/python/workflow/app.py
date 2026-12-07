@@ -27,6 +27,7 @@ from implementations.python.ingestion import (
     RecoverySweeper,
     create_app,
 )
+from implementations.python.metrics import DEFAULT_METRICS, Metrics
 from implementations.python.workflow.processor import WorkflowProcessor
 from implementations.python.workflow.runtime import AsyncRuntime
 from implementations.python.workflow.store import PostgresExecutionRecordStore
@@ -42,6 +43,7 @@ def create_workflow_app(
     profile: ProfileConfig | None = None,
     settings: IngestionSettings | None = None,
     log_stream: TextIO | None = None,
+    metrics: Metrics | None = None,
 ) -> FastAPI:
     """Build the ingestion app with the enrichment → CRM pipeline attached."""
 
@@ -49,6 +51,7 @@ def create_workflow_app(
     resolved_profile = profile or load_profile(os.environ.get("FLOWBENCH_PROFILE", DEFAULT_PROFILE))
     adapter_settings = AdapterSettings.from_profile(resolved_profile)
     ingest_settings = settings or IngestionSettings.from_env()
+    resolved_metrics = metrics if metrics is not None else DEFAULT_METRICS
     resolved_dsn = dsn or os.environ.get("FLOWBENCH_APP_DSN") or role_dsn(ROLE_APP)
 
     pool = ConnectionPool(
@@ -64,8 +67,11 @@ def create_workflow_app(
         records=PostgresExecutionRecordStore(pool),
         runtime=runtime,
         scenario=os.environ.get("FLOWBENCH_SCENARIO") or None,
+        metrics=resolved_metrics,
     )
-    sweeper = RecoverySweeper(store=store, max_attempts=ingest_settings.max_attempts)
+    sweeper = RecoverySweeper(
+        store=store, max_attempts=ingest_settings.max_attempts, metrics=resolved_metrics
+    )
 
     def startup() -> None:
         pool.open()
@@ -89,6 +95,7 @@ def create_workflow_app(
         log_stream=log_stream,
         on_startup=startup,
         on_shutdown=shutdown,
+        metrics=resolved_metrics,
     )
 
 
