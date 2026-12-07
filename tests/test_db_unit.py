@@ -20,7 +20,7 @@ from flowbench.db.reset import RESET_ORDER, summarise
 
 def test_repository_migrations_are_contiguous_and_checksummed() -> None:
     migrations = discover_migrations()
-    assert [migration.version for migration in migrations] == [1, 2, 3, 4, 5, 6, 7]
+    assert [migration.version for migration in migrations] == [1, 2, 3, 4, 5, 6, 7, 8]
     assert migrations[0].label == "0001_schemas_and_roles"
     for migration in migrations:
         assert migration.path.exists()
