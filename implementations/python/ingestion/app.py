@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import TextIO, cast
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from flowbench.db import ROLE_APP, ensure_env_loaded, role_dsn
 from flowbench.logging import CORRELATION_HEADER, configure_logging, get_logger
@@ -35,6 +35,7 @@ from implementations.python.ingestion.models import (
 from implementations.python.ingestion.service import IngestionService
 from implementations.python.ingestion.store import PostgresReceiptStore
 from implementations.python.ingestion.worker import ReceiptWorker
+from implementations.python.metrics import DEFAULT_METRICS, Metrics
 
 
 def _log() -> FilteringBoundLogger:
@@ -50,6 +51,9 @@ def create_app(
     processor: Processor | None = None,
     settings: IngestionSettings | None = None,
     log_stream: TextIO | None = None,
+    on_startup: Callable[[], None] | None = None,
+    on_shutdown: Callable[[], None] | None = None,
+    metrics: Metrics | None = None,
 ) -> FastAPI:
     """Build the ingestion app.
 
@@ -57,11 +61,17 @@ def create_app(
     pool is created from ``dsn`` (or ``FLOWBENCH_APP_DSN`` / the app role DSN).
     A worker is started only when a ``processor`` is supplied; without one the
     API accepts durable receipts and leaves them open for a later worker.
+
+    ``on_startup`` runs before the worker starts and ``on_shutdown`` after it
+    stops. A composed app (task 5.3) uses them to open its own pool and to
+    start/stop the processor's async runtime without this module needing to
+    know about either.
     """
 
     if store is not None and dsn is not None:
         raise ValueError("pass either store or dsn, not both")
     configure_logging(component="python-ingestion", stream=log_stream)
+    resolved_metrics = metrics if metrics is not None else DEFAULT_METRICS
     ensure_env_loaded()
     config = settings or IngestionSettings.from_env()
 
@@ -77,17 +87,24 @@ def create_app(
         )
         resolved_store = PostgresReceiptStore(pool)
 
-    worker = ReceiptWorker(resolved_store, processor, config) if processor is not None else None
+    worker = (
+        ReceiptWorker(resolved_store, processor, config, metrics=resolved_metrics)
+        if processor is not None
+        else None
+    )
     service = IngestionService(
         resolved_store,
         config,
         notify=worker.notify if worker is not None else None,
+        metrics=resolved_metrics,
     )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if pool is not None:
             pool.open()
+        if on_startup is not None:
+            on_startup()
         if worker is not None:
             worker.start()
         try:
@@ -95,6 +112,8 @@ def create_app(
         finally:
             if worker is not None:
                 worker.stop()
+            if on_shutdown is not None:
+                on_shutdown()
             if pool is not None:
                 pool.close()
 
@@ -106,6 +125,14 @@ def create_app(
     app.state.store = resolved_store
     app.state.service = service
     app.state.worker = worker
+    app.state.metrics = resolved_metrics
+
+    @app.get("/metrics")
+    def metrics_endpoint() -> Response:
+        return Response(
+            content=resolved_metrics.render(),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
 
     @app.get("/health")
     def health() -> JSONResponse:
@@ -128,6 +155,7 @@ def create_app(
     async def ingest_lead(request: Request) -> JSONResponse:
         run_id = request.headers.get("X-FlowBench-Run-Id", "").strip()
         if not run_id:
+            resolved_metrics.ingest_request(run_id="", result="rejected")
             _log().info("ingest.rejected", reason=REASON_MISSING_RUN_ID)
             return JSONResponse(
                 status_code=400,
@@ -140,12 +168,14 @@ def create_app(
             body = await request.body()
             decoded = json.loads(body)
         except (json.JSONDecodeError, UnicodeDecodeError):
+            resolved_metrics.ingest_request(run_id=run_id, result="rejected")
             _log().info("ingest.rejected", reason=REASON_INVALID_JSON)
             return JSONResponse(
                 status_code=422,
                 content={"reason": REASON_INVALID_JSON, "errors": []},
             )
         if not isinstance(decoded, dict):
+            resolved_metrics.ingest_request(run_id=run_id, result="rejected")
             _log().info("ingest.rejected", reason=REASON_INVALID_PAYLOAD)
             return JSONResponse(
                 status_code=422,
@@ -170,6 +200,7 @@ def create_app(
                 },
             )
         except ReceiptStoreError:
+            resolved_metrics.ingest_request(run_id=run_id, result="persistence_failed")
             _log().exception("ingest.persistence_failed")
             return JSONResponse(
                 status_code=503,

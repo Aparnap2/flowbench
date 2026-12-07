@@ -27,6 +27,7 @@ from implementations.python.ingestion import (
     ProcessResult,
     ReceiptStoreError,
     ReceiptWorker,
+    RecoverySweep,
     create_app,
 )
 
@@ -161,6 +162,9 @@ class FakeStore:
                 )
             )
         return True
+
+    def sweep_recovery(self, *, max_attempts: int) -> RecoverySweep:
+        return RecoverySweep()
 
     def open_receipt_count(self, run_id: str | None = None) -> int:
         return len(self.claimable)
@@ -333,7 +337,7 @@ def test_worker_acquires_capacity_before_claiming() -> None:
     assert store.claim_calls >= 5
 
 
-def test_worker_releases_retry_then_exhausts_attempts() -> None:
+def test_worker_releases_retry_then_escalates_exhausted_attempts() -> None:
     store = FakeStore()
     store.claimable = [_claim(attempt=1)]
     outcomes: list[int] = []
@@ -351,7 +355,27 @@ def test_worker_releases_retry_then_exhausts_attempts() -> None:
 
     assert outcomes == [1, 2]
     assert store.released
+    # Persistent transport failure is an operational escalation, never a
+    # verified outcome and never a business rejection.
+    assert store.completed[0][1] == "escalated"
+
+
+def test_worker_business_failure_stays_failed() -> None:
+    store = FakeStore()
+    store.claimable = [_claim()]
+
+    def handler(_claim: ClaimedReceipt) -> ProcessResult:
+        return ProcessResult.FAILED
+
+    worker = ReceiptWorker(store, handler, _settings(max_attempts=3))
+    worker.start()
+    try:
+        _drain_until(lambda: len(store.completed) == 1)
+    finally:
+        worker.stop()
+
     assert store.completed[0][1] == "failed"
+    assert store.released == []
 
 
 def test_worker_binds_receipt_correlation_for_the_handler() -> None:

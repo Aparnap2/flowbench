@@ -13,7 +13,9 @@ from implementations.python.ingestion.models import (
     ProcessResult,
     ReceiptStore,
     ReceiptStoreError,
+    RecoverySweep,
 )
+from implementations.python.ingestion.recovery import RecoverySweeper
 from implementations.python.ingestion.service import IngestionService
 from implementations.python.ingestion.store import PostgresReceiptStore
 from implementations.python.ingestion.worker import ReceiptWorker
@@ -31,6 +33,8 @@ __all__ = [
     "ReceiptStore",
     "ReceiptStoreError",
     "ReceiptWorker",
+    "RecoverySweep",
+    "RecoverySweeper",
     "create_app",
     "create_app_from_env",
 ]

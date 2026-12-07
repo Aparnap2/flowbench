@@ -19,6 +19,7 @@ from implementations.python.ingestion.models import (
     InvalidEventError,
     ReceiptStore,
 )
+from implementations.python.metrics import DEFAULT_METRICS, Metrics
 
 
 def _log() -> FilteringBoundLogger:
@@ -35,10 +36,12 @@ class IngestionService:
         store: ReceiptStore,
         settings: IngestionSettings,
         notify: Callable[[], None] | None = None,
+        metrics: Metrics | None = None,
     ) -> None:
         self._store = store
         self._settings = settings
         self._notify = notify
+        self._metrics = metrics if metrics is not None else DEFAULT_METRICS
 
     def accept(
         self,
@@ -65,6 +68,7 @@ class IngestionService:
         ):
             validation = validate_lead_event(raw)
             if validation.event is None:
+                self._metrics.ingest_request(run_id=run_id, result="rejected")
                 _log().info(
                     "ingest.rejected",
                     reason=validation.errors[0].code if validation.errors else "invalid_value",
@@ -85,6 +89,7 @@ class IngestionService:
                 correlation_id=final_correlation,
             )
 
+            self._metrics.ingest_request(run_id=run_id, result=result.outcome)
             if result.outcome == "accepted":
                 _log().info(
                     "ingest.accepted",
