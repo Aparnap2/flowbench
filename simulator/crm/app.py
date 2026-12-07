@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -42,6 +43,7 @@ from simulator.crm.service import (
     OUTCOME_BY_DECISION,
     AcceptedRow,
     Decision,
+    FaultRule,
     decide,
 )
 from simulator.ingest import classify_crm_fault, parse_attempt_header
@@ -80,6 +82,30 @@ def _iso(value: datetime) -> str:
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
+class FaultRuleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fault_id: str
+    scenario: str
+    run_id: str | None = None
+    event_id: str | None = None
+    attempt: int | None = None
+    delay_ms: int | None = None
+    status_code: int | None = None
+
+
+def _rule_dict(rule: FaultRule) -> dict[str, Any]:
+    return {
+        "fault_id": rule.fault_id,
+        "scenario": rule.scenario,
+        "run_id": rule.run_id,
+        "event_id": rule.event_id,
+        "attempt": rule.attempt,
+        "delay_ms": rule.delay_ms,
+        "status_code": rule.status_code,
+    }
+
+
 def create_app(dsn: str | None = None) -> FastAPI:
     """Build the CRM simulator app. ``dsn`` defaults to CRM_DATABASE_URL."""
     configure_logging(component="crm-simulator")
@@ -88,6 +114,9 @@ def create_app(dsn: str | None = None) -> FastAPI:
         ConnectionPool(resolved, min_size=1, max_size=8, open=False) if resolved else None
     )
     app = FastAPI(title="FlowBench CRM Simulator", version="0.1.0")
+    fault_rules: list[FaultRule] = []
+    app.state.fault_rules = fault_rules
+    app.state.fault_lock = threading.Lock()
 
     class _SimulatorLogMiddleware(BaseHTTPMiddleware):
         """Self-log every /crm call (source='crm') with observed duration.
@@ -196,6 +225,60 @@ def create_app(dsn: str | None = None) -> FastAPI:
             }
         )
 
+    def _admin_guard(request: Request) -> JSONResponse | None:
+        token = os.environ.get("CRM_ADMIN_TOKEN", "")
+        if not token:
+            return JSONResponse(status_code=503, content={"error": "admin_disabled"})
+        if request.headers.get("x-admin-token") != token:
+            return JSONResponse(status_code=401, content={"error": "unauthorized"})
+        return None
+
+    @app.post("/admin/faults")
+    def arm_fault(rule: FaultRuleRequest, request: Request) -> JSONResponse:
+        denied = _admin_guard(request)
+        if denied is not None:
+            return denied
+        if rule.delay_ms is None and rule.status_code is None:
+            return JSONResponse(
+                status_code=422, content={"error": "fault_requires_delay_or_status"}
+            )
+        fault_rule = FaultRule(
+            fault_id=rule.fault_id,
+            scenario=rule.scenario,
+            run_id=rule.run_id,
+            event_id=rule.event_id,
+            attempt=rule.attempt,
+            delay_ms=rule.delay_ms,
+            status_code=rule.status_code,
+        )
+        with app.state.fault_lock:
+            if any(r.fault_id == fault_rule.fault_id for r in app.state.fault_rules):
+                return JSONResponse(status_code=409, content={"error": "fault_exists"})
+            app.state.fault_rules.append(fault_rule)
+        return JSONResponse(status_code=201, content=_rule_dict(fault_rule))
+
+    @app.get("/admin/faults")
+    def list_faults(request: Request) -> JSONResponse:
+        denied = _admin_guard(request)
+        if denied is not None:
+            return denied
+        with app.state.fault_lock:
+            rules = list(app.state.fault_rules)
+        return JSONResponse(content={"faults": [_rule_dict(r) for r in rules]})
+
+    @app.delete("/admin/faults/{fault_id}")
+    def clear_fault(fault_id: str, request: Request) -> JSONResponse:
+        denied = _admin_guard(request)
+        if denied is not None:
+            return denied
+        with app.state.fault_lock:
+            before = len(app.state.fault_rules)
+            app.state.fault_rules = [r for r in app.state.fault_rules if r.fault_id != fault_id]
+            removed = len(app.state.fault_rules) < before
+        if not removed:
+            return JSONResponse(status_code=404, content={"error": "fault_not_found"})
+        return JSONResponse(status_code=204, content=None)
+
     @app.post("/crm/upsert")
     def upsert(
         payload: UpsertRequest,
@@ -211,6 +294,29 @@ def create_app(dsn: str | None = None) -> FastAPI:
             return JSONResponse(status_code=422, content={"error": "invalid_event_id"})
         if attempt < 1:
             return JSONResponse(status_code=422, content={"error": "invalid_attempt"})
+        with app.state.fault_lock:
+            matched = next(
+                (r for r in app.state.fault_rules if r.matches(run_id, event_id, attempt)),
+                None,
+            )
+        if matched is not None:
+            if matched.delay_ms:
+                time.sleep(matched.delay_ms / 1000.0)
+            if matched.status_code is not None:
+                log.info(
+                    "crm.fault_injected",
+                    fault_id=matched.fault_id,
+                    scenario=matched.scenario,
+                    business_key_hash=_hash_key(business_key),
+                )
+                return JSONResponse(
+                    status_code=matched.status_code,
+                    content={
+                        "error": "injected_fault",
+                        "fault_id": matched.fault_id,
+                        "scenario": matched.scenario,
+                    },
+                )
         received_at = payload.received_at.astimezone(UTC)
         record = payload.record
 

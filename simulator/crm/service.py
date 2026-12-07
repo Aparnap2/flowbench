@@ -72,3 +72,23 @@ OUTCOME_BY_DECISION: dict[Decision, str] = {
     Decision.STALE: "stale_write",
     Decision.CONFLICT: "conflicting_duplicate",
 }
+
+
+@dataclass(frozen=True)
+class FaultRule:
+    """One armed CRM fault (task 3.5). ``None`` fields match anything."""
+
+    fault_id: str
+    scenario: str
+    run_id: str | None = None
+    event_id: str | None = None
+    attempt: int | None = None
+    delay_ms: int | None = None
+    status_code: int | None = None
+
+    def matches(self, run_id: str, event_id: str, attempt: int) -> bool:
+        return (
+            (self.run_id is None or self.run_id == run_id)
+            and (self.event_id is None or self.event_id == event_id)
+            and (self.attempt is None or self.attempt == attempt)
+        )

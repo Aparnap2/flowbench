@@ -1,0 +1,901 @@
+{
+  "callbacks": [],
+  "cors": true,
+  "data": [],
+  "endpointPrefix": "",
+  "folders": [],
+  "headers": [
+    {
+      "key": "Content-Type",
+      "value": "application/json"
+    }
+  ],
+  "hostname": "",
+  "lastMigration": 33,
+  "latency": 0,
+  "name": "flowbench-enrichment-timeout",
+  "port": 8080,
+  "proxyHost": "",
+  "proxyMode": false,
+  "proxyRemovePrefix": false,
+  "proxyReqHeaders": [],
+  "proxyResHeaders": [],
+  "rootChildren": [
+    {
+      "type": "route",
+      "uuid": "25ad61e9-d557-5eea-afbd-723cddcd3fd1"
+    },
+    {
+      "type": "route",
+      "uuid": "f6be3547-f026-51b4-a33d-61499683d83e"
+    },
+    {
+      "type": "route",
+      "uuid": "020e6992-0fe1-5c78-890b-fbab1ec064e8"
+    },
+    {
+      "type": "route",
+      "uuid": "9ee6fb9d-1c53-5b55-8565-70b976e0188b"
+    },
+    {
+      "type": "route",
+      "uuid": "f56422bb-6055-5df4-a267-4ff45e10f76d"
+    },
+    {
+      "type": "route",
+      "uuid": "7b2dc792-8429-5174-ac99-8f34d76a2875"
+    },
+    {
+      "type": "route",
+      "uuid": "4271e43f-7d1b-5ba5-a068-9aaaa36c776b"
+    },
+    {
+      "type": "route",
+      "uuid": "7321bc0f-3a55-57b4-afef-83ff5a8fcbdb"
+    },
+    {
+      "type": "route",
+      "uuid": "3328bf9d-8fce-5686-90c6-b03635e377c8"
+    },
+    {
+      "type": "route",
+      "uuid": "125ddf23-bdfb-5a05-a42b-839ea11fb2cf"
+    },
+    {
+      "type": "route",
+      "uuid": "2baeba13-7995-53c5-8289-219ea972e36a"
+    },
+    {
+      "type": "route",
+      "uuid": "d55bb14a-6aa4-5654-940d-0cbd2fabf881"
+    }
+  ],
+  "routes": [
+    {
+      "documentation": "Fixed catalogue enrichment for acme.example.",
+      "endpoint": "enrich/acme.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.92, \"domain\": \"acme.example\", \"industry\": \"finance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "acme.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "289b884e-a4ed-51fd-b465-224c3469db5a"
+        },
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.92, \"domain\": \"acme.example\", \"industry\": \"finance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "acme.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "5c4f60cc-35fb-5675-814a-0e46a9c7f025"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "25ad61e9-d557-5eea-afbd-723cddcd3fd1"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for riverstone.example.",
+      "endpoint": "enrich/riverstone.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.87, \"domain\": \"riverstone.example\", \"industry\": \"healthcare\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "riverstone.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "fb9791a6-72ee-5178-b887-e644cb12b568"
+        },
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.87, \"domain\": \"riverstone.example\", \"industry\": \"healthcare\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "riverstone.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "89147df2-6e47-5427-b834-668494d52d15"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "f6be3547-f026-51b4-a33d-61499683d83e"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for bluepeak.example.",
+      "endpoint": "enrich/bluepeak.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.95, \"domain\": \"bluepeak.example\", \"industry\": \"software\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "bluepeak.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "92172cc5-ebd5-56d1-8c3b-78d0010762c8"
+        },
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.95, \"domain\": \"bluepeak.example\", \"industry\": \"software\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "bluepeak.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "e8471bbd-972f-5b7d-bf78-87a8caf3d42b"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "020e6992-0fe1-5c78-890b-fbab1ec064e8"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for competitor.example.",
+      "endpoint": "enrich/competitor.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.99, \"domain\": \"competitor.example\", \"industry\": \"competitor\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "competitor.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "65289534-991c-50cd-a230-4cd37db38ba9"
+        },
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.99, \"domain\": \"competitor.example\", \"industry\": \"competitor\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "competitor.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "849597c7-e395-5e44-b61b-51ac9654f6eb"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "9ee6fb9d-1c53-5b55-8565-70b976e0188b"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for globex.example.",
+      "endpoint": "enrich/globex.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.88, \"domain\": \"globex.example\", \"industry\": \"manufacturing\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "globex.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "e291c86d-2807-5b2b-a1c7-67ab9a9820ab"
+        },
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.88, \"domain\": \"globex.example\", \"industry\": \"manufacturing\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "globex.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "9ea6b1d8-87e1-5983-bde3-2755f74edb58"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "f56422bb-6055-5df4-a267-4ff45e10f76d"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for initech.example.",
+      "endpoint": "enrich/initech.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.42, \"domain\": \"initech.example\", \"industry\": \"retail\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "initech.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "314e9a19-deeb-5092-aeac-d01d6f0e87a5"
+        },
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.42, \"domain\": \"initech.example\", \"industry\": \"retail\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "initech.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "08773cd0-5e63-546e-9f48-df48d1f035e9"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "7b2dc792-8429-5174-ac99-8f34d76a2875"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for umbrella.example.",
+      "endpoint": "enrich/umbrella.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.35, \"domain\": \"umbrella.example\", \"industry\": \"insurance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "umbrella.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "77594822-4159-5e1b-8bf7-3c9c142b6066"
+        },
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.35, \"domain\": \"umbrella.example\", \"industry\": \"insurance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "umbrella.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "e195c7da-065a-5eb4-a31c-e36416885229"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "4271e43f-7d1b-5ba5-a068-9aaaa36c776b"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for hooli.example.",
+      "endpoint": "enrich/hooli.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.5, \"domain\": \"hooli.example\", \"industry\": \"technology\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "hooli.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "275f32e8-6540-5588-8e43-c5a0ac801d6b"
+        },
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.5, \"domain\": \"hooli.example\", \"industry\": \"technology\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "hooli.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "196208c7-5b60-5c42-9d0a-8b090564d050"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "7321bc0f-3a55-57b4-afef-83ff5a8fcbdb"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for piedpiper.example.",
+      "endpoint": "enrich/piedpiper.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.49, \"domain\": \"piedpiper.example\", \"industry\": \"technology\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "piedpiper.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "c5eaaab4-fa58-5149-8b6b-f88edfc524c6"
+        },
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.49, \"domain\": \"piedpiper.example\", \"industry\": \"technology\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "piedpiper.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "76cefe16-6e97-5085-b1e9-20eb6ffc7532"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "3328bf9d-8fce-5686-90c6-b03635e377c8"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for stark.example.",
+      "endpoint": "enrich/stark.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.76, \"domain\": \"stark.example\", \"industry\": \"energy\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "stark.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "0689fd11-21d6-560e-8a72-a61f18416dcc"
+        },
+        {
+          "body": "{\"company_size\": \"mid\", \"confidence\": 0.76, \"domain\": \"stark.example\", \"industry\": \"energy\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "stark.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "77c5d1c5-de3e-5b0c-b525-eaceaffffec5"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "125ddf23-bdfb-5a05-a42b-839ea11fb2cf"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for wayne.example.",
+      "endpoint": "enrich/wayne.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.91, \"domain\": \"wayne.example\", \"industry\": \"finance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "wayne.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "f02cc5f5-bce5-584a-b28f-de0dbfc068ec"
+        },
+        {
+          "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.91, \"domain\": \"wayne.example\", \"industry\": \"finance\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "wayne.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "aac2a81b-9d2d-5d75-9a12-a0b44d20f9eb"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "2baeba13-7995-53c5-8289-219ea972e36a"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for cyberdyne.example.",
+      "endpoint": "enrich/cyberdyne.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.63, \"domain\": \"cyberdyne.example\", \"industry\": \"software\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "cyberdyne.example:catalogue",
+          "latency": 25,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "247d668c-3e3c-50f1-9d12-fd39dc6f6858"
+        },
+        {
+          "body": "{\"company_size\": \"smb\", \"confidence\": 0.63, \"domain\": \"cyberdyne.example\", \"industry\": \"software\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": false,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "cyberdyne.example:timeout",
+          "latency": 5000,
+          "rules": [
+            {
+              "invert": false,
+              "modifier": "X-FlowBench-Attempt",
+              "operator": "regex",
+              "target": "header",
+              "value": "^1$"
+            }
+          ],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 200,
+          "uuid": "acca6f50-d7a8-5d02-830c-f3f4ef1de7ac"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "d55bb14a-6aa4-5654-940d-0cbd2fabf881"
+    }
+  ],
+  "tlsOptions": {
+    "caPath": "",
+    "certPath": "",
+    "enabled": false,
+    "keyPath": "",
+    "passphrase": "",
+    "pfxPath": "",
+    "type": "CERT"
+  },
+  "uuid": "3ce1dbbb-7222-5a9e-aa21-6d4feb76a53f"
+}

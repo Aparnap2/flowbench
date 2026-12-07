@@ -46,7 +46,7 @@ def test_catalogue_items_satisfy_the_frozen_enrichment_contract() -> None:
 
 def test_committed_environments_match_builder_output() -> None:
     builder = _load_builder()
-    for scenario in ("none", "rate-limit"):
+    for scenario in builder.SCENARIOS:
         committed = (ENVIRONMENTS / f"{scenario}.json").read_text(encoding="utf-8")
         rebuilt = (
             json.dumps(
@@ -61,7 +61,8 @@ def test_committed_environments_match_builder_output() -> None:
 
 
 def test_no_randomness_sources_in_mockoon_artifacts() -> None:
-    for path in [CATALOGUE, ENVIRONMENTS / "none.json", ENVIRONMENTS / "rate-limit.json"]:
+    paths = [CATALOGUE, *sorted(ENVIRONMENTS.glob("*.json"))]
+    for path in paths:
         text = path.read_text(encoding="utf-8").casefold()
         assert "faker" not in text, f"{path.name} references faker"
         assert "oneof" not in text, f"{path.name} references oneOf"
@@ -83,8 +84,8 @@ def test_none_environment_has_spike_rule_responses() -> None:
     env = _environment("none")
     route = env["routes"][0]
     labels = {r["label"].split(":")[-1] for r in route["responses"]}
-    assert {"rate-limited", "malformed-spike", "slow-spike"} <= labels
-    slow = next(r for r in route["responses"] if r["label"].endswith("slow-spike"))
+    assert {"spike-rate-limited", "spike-malformed", "spike-slow"} <= labels
+    slow = next(r for r in route["responses"] if r["label"].endswith("spike-slow"))
     assert slow["latency"] >= 1000
 
 

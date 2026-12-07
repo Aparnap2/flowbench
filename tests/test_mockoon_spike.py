@@ -17,6 +17,7 @@ import httpx
 import pytest
 from flowbench.contract import EnrichmentValidationError, parse_enrichment
 from flowbench.db import ensure_env_loaded, reset_env_cache
+from simulator.ingest import fetch_mockoon_transactions
 
 pytestmark = pytest.mark.integration
 
@@ -113,13 +114,11 @@ def test_transaction_logs_are_ingestible_with_attempt_headers(
     token = os.environ.get("MOCKOON_ADMIN_API_TOKEN", "flowbench-local-admin-token")
     with httpx.Client(base_url=mockoon_base, timeout=10.0) as client:
         _get(client, "/enrich/acme.example", {**BASE_HEADERS, "X-FlowBench-Attempt": "3"})
-        logs_resp = client.get(
-            "/mockoon-admin/logs?limit=100",
-            headers={"Authorization": f"Bearer {token}"},
-        )
-    assert logs_resp.status_code == 200
+    # Page through the whole ring: page 1 returns the oldest entries, and
+    # healthchecks accumulate faster than benchmark traffic.
+    entries = fetch_mockoon_transactions(mockoon_base, token, page_size=200)
     attempts_seen: set[Any] = set()
-    for entry in logs_resp.json():
+    for entry in entries:
         for header in entry.get("request", {}).get("headers", []):
             if str(header.get("key", "")).lower() == "x-flowbench-attempt":
                 attempts_seen.add(header.get("value"))

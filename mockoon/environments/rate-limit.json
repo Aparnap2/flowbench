@@ -129,7 +129,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -201,7 +201,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -273,7 +273,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -345,7 +345,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -417,7 +417,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -489,7 +489,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -561,7 +561,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -633,7 +633,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -705,7 +705,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -777,7 +777,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -849,7 +849,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",
@@ -921,7 +921,7 @@
               "modifier": "X-FlowBench-Attempt",
               "operator": "regex",
               "target": "header",
-              "value": "^[12]$"
+              "value": "^1$"
             }
           ],
           "rulesOperator": "OR",

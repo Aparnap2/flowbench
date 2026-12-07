@@ -121,7 +121,7 @@
               "value": "1"
             }
           ],
-          "label": "acme.example:rate-limited",
+          "label": "acme.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -142,7 +142,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "f94d4af2-f900-5e80-bdb1-27c57fa33479"
+          "uuid": "b10b26e7-ef8b-540a-ad81-047cac100f9c"
         },
         {
           "body": "not-json{{{",
@@ -160,7 +160,7 @@
               "value": "application/json"
             }
           ],
-          "label": "acme.example:malformed-spike",
+          "label": "acme.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -174,7 +174,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "b8d7a44f-f2b1-56e3-a403-491f148372f0"
+          "uuid": "ef28217e-2755-573a-8bb6-21c05edabf27"
         },
         {
           "body": "{\"company_size\": \"mid\", \"confidence\": 0.92, \"domain\": \"acme.example\", \"industry\": \"finance\"}",
@@ -192,7 +192,7 @@
               "value": "application/json"
             }
           ],
-          "label": "acme.example:slow-spike",
+          "label": "acme.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -206,7 +206,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "9ced8cdf-d97e-506c-b6cb-6ae3df2938d5"
+          "uuid": "f54b93ba-ce87-5a78-b10e-52ffe57d55d3"
         }
       ],
       "streamingInterval": 0,
@@ -264,7 +264,7 @@
               "value": "1"
             }
           ],
-          "label": "riverstone.example:rate-limited",
+          "label": "riverstone.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -285,7 +285,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "6a2579e5-59ae-527c-a034-7b03eaffda1c"
+          "uuid": "69eea4b7-427f-5f24-ae19-aaa02f368e19"
         },
         {
           "body": "not-json{{{",
@@ -303,7 +303,7 @@
               "value": "application/json"
             }
           ],
-          "label": "riverstone.example:malformed-spike",
+          "label": "riverstone.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -317,7 +317,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "b3d52acc-eabf-5ec7-a6ea-aadbde8b227f"
+          "uuid": "afc1c823-c641-50a1-a84b-9ff8436fb2fd"
         },
         {
           "body": "{\"company_size\": \"smb\", \"confidence\": 0.87, \"domain\": \"riverstone.example\", \"industry\": \"healthcare\"}",
@@ -335,7 +335,7 @@
               "value": "application/json"
             }
           ],
-          "label": "riverstone.example:slow-spike",
+          "label": "riverstone.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -349,7 +349,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "500064ec-e8db-5f9f-af5f-90a05476c1fa"
+          "uuid": "66e571f2-654f-5495-8029-afa7ddb570ba"
         }
       ],
       "streamingInterval": 0,
@@ -407,7 +407,7 @@
               "value": "1"
             }
           ],
-          "label": "bluepeak.example:rate-limited",
+          "label": "bluepeak.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -428,7 +428,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "0c2136d2-cbe5-550d-b379-c1521e7569d7"
+          "uuid": "f31ac6d6-8168-5ad8-906d-1b1f7a2b7387"
         },
         {
           "body": "not-json{{{",
@@ -446,7 +446,7 @@
               "value": "application/json"
             }
           ],
-          "label": "bluepeak.example:malformed-spike",
+          "label": "bluepeak.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -460,7 +460,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "aa8da34a-6d5f-5d1a-ad89-e241fd6b60f6"
+          "uuid": "94c401cb-4ca8-5562-8f9f-de0f01498e5f"
         },
         {
           "body": "{\"company_size\": \"mid\", \"confidence\": 0.95, \"domain\": \"bluepeak.example\", \"industry\": \"software\"}",
@@ -478,7 +478,7 @@
               "value": "application/json"
             }
           ],
-          "label": "bluepeak.example:slow-spike",
+          "label": "bluepeak.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -492,7 +492,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "b7ebf599-2f8b-5e9d-b206-d4e81dc2ff81"
+          "uuid": "f3de2c2c-e08d-514b-9cec-44a41908b8a8"
         }
       ],
       "streamingInterval": 0,
@@ -550,7 +550,7 @@
               "value": "1"
             }
           ],
-          "label": "competitor.example:rate-limited",
+          "label": "competitor.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -571,7 +571,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "5edefa8e-d713-512a-88f9-0d3be247b39b"
+          "uuid": "593183ff-4153-5071-8f59-b1e818098ea2"
         },
         {
           "body": "not-json{{{",
@@ -589,7 +589,7 @@
               "value": "application/json"
             }
           ],
-          "label": "competitor.example:malformed-spike",
+          "label": "competitor.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -603,7 +603,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "ba4c1b8f-5833-523d-87ce-ecacadcb46b4"
+          "uuid": "47e56abb-75b3-5b50-9a2f-434c0d948895"
         },
         {
           "body": "{\"company_size\": \"mid\", \"confidence\": 0.99, \"domain\": \"competitor.example\", \"industry\": \"competitor\"}",
@@ -621,7 +621,7 @@
               "value": "application/json"
             }
           ],
-          "label": "competitor.example:slow-spike",
+          "label": "competitor.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -635,7 +635,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "6fef05af-f598-59a0-a524-d70298c56bd5"
+          "uuid": "df3b7774-fbe8-5708-b607-1af0948fa165"
         }
       ],
       "streamingInterval": 0,
@@ -693,7 +693,7 @@
               "value": "1"
             }
           ],
-          "label": "globex.example:rate-limited",
+          "label": "globex.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -714,7 +714,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "2e7fff6a-6e3e-51a8-9d53-3217e44acf7e"
+          "uuid": "135fbba8-f487-5ef4-b199-e603c48e534a"
         },
         {
           "body": "not-json{{{",
@@ -732,7 +732,7 @@
               "value": "application/json"
             }
           ],
-          "label": "globex.example:malformed-spike",
+          "label": "globex.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -746,7 +746,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "47ea8990-dbc4-5290-8667-0b85b75f8049"
+          "uuid": "883e702b-02a4-585a-8c84-5a9309cb4bde"
         },
         {
           "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.88, \"domain\": \"globex.example\", \"industry\": \"manufacturing\"}",
@@ -764,7 +764,7 @@
               "value": "application/json"
             }
           ],
-          "label": "globex.example:slow-spike",
+          "label": "globex.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -778,7 +778,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "2f2f5072-73df-5c7d-b4dc-1ee2d354ef43"
+          "uuid": "1ad4258e-aeec-5de0-bb3d-f21f48030823"
         }
       ],
       "streamingInterval": 0,
@@ -836,7 +836,7 @@
               "value": "1"
             }
           ],
-          "label": "initech.example:rate-limited",
+          "label": "initech.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -857,7 +857,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "d2d23ab5-d636-5b02-a960-c1ffb1205648"
+          "uuid": "50c1e29f-0046-5083-8b33-c09a7a7f4792"
         },
         {
           "body": "not-json{{{",
@@ -875,7 +875,7 @@
               "value": "application/json"
             }
           ],
-          "label": "initech.example:malformed-spike",
+          "label": "initech.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -889,7 +889,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "4df20330-87ac-568a-b804-5f05ac251ee2"
+          "uuid": "566ee6de-284b-5df0-a745-2bd3ced83762"
         },
         {
           "body": "{\"company_size\": \"smb\", \"confidence\": 0.42, \"domain\": \"initech.example\", \"industry\": \"retail\"}",
@@ -907,7 +907,7 @@
               "value": "application/json"
             }
           ],
-          "label": "initech.example:slow-spike",
+          "label": "initech.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -921,7 +921,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "2aa267f4-583a-5d6f-93a8-cdb01c51a528"
+          "uuid": "5bfe18bf-921a-5298-b8db-231f5c3971fb"
         }
       ],
       "streamingInterval": 0,
@@ -979,7 +979,7 @@
               "value": "1"
             }
           ],
-          "label": "umbrella.example:rate-limited",
+          "label": "umbrella.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -1000,7 +1000,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "a26b0241-3a57-5777-9015-04907f6c78d2"
+          "uuid": "7917825b-7278-5ea6-89fe-d687d0aabb32"
         },
         {
           "body": "not-json{{{",
@@ -1018,7 +1018,7 @@
               "value": "application/json"
             }
           ],
-          "label": "umbrella.example:malformed-spike",
+          "label": "umbrella.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -1032,7 +1032,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "3dab6147-8e50-5bea-b90e-25af0be7beb8"
+          "uuid": "e474e8d5-3e65-5997-801b-0f5cead2064d"
         },
         {
           "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.35, \"domain\": \"umbrella.example\", \"industry\": \"insurance\"}",
@@ -1050,7 +1050,7 @@
               "value": "application/json"
             }
           ],
-          "label": "umbrella.example:slow-spike",
+          "label": "umbrella.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -1064,7 +1064,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "210b3c5f-51f7-5757-af75-69ef52448764"
+          "uuid": "e3910fdb-d73c-5e62-a432-ed1710e361b4"
         }
       ],
       "streamingInterval": 0,
@@ -1122,7 +1122,7 @@
               "value": "1"
             }
           ],
-          "label": "hooli.example:rate-limited",
+          "label": "hooli.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -1143,7 +1143,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "dd189f68-40aa-5796-b375-3e51a5894523"
+          "uuid": "e52921e5-89a3-5fbc-bdb5-c07c3089d1fd"
         },
         {
           "body": "not-json{{{",
@@ -1161,7 +1161,7 @@
               "value": "application/json"
             }
           ],
-          "label": "hooli.example:malformed-spike",
+          "label": "hooli.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -1175,7 +1175,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "5db53d8c-529d-59fe-82b3-809ca750338f"
+          "uuid": "68d8f5d6-7a05-50eb-9689-aa9849ceb564"
         },
         {
           "body": "{\"company_size\": \"mid\", \"confidence\": 0.5, \"domain\": \"hooli.example\", \"industry\": \"technology\"}",
@@ -1193,7 +1193,7 @@
               "value": "application/json"
             }
           ],
-          "label": "hooli.example:slow-spike",
+          "label": "hooli.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -1207,7 +1207,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "69ff56b9-820e-5e49-88a6-e8a16972a8a9"
+          "uuid": "1f1cf148-8175-51f5-ae29-b00a87ff9fa5"
         }
       ],
       "streamingInterval": 0,
@@ -1265,7 +1265,7 @@
               "value": "1"
             }
           ],
-          "label": "piedpiper.example:rate-limited",
+          "label": "piedpiper.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -1286,7 +1286,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "af2d5958-14e6-5960-957f-d4d694a7cec2"
+          "uuid": "a0e94a37-9549-553f-b4de-dfd8521ac1fe"
         },
         {
           "body": "not-json{{{",
@@ -1304,7 +1304,7 @@
               "value": "application/json"
             }
           ],
-          "label": "piedpiper.example:malformed-spike",
+          "label": "piedpiper.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -1318,7 +1318,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "38ff3461-ef7e-5c7c-b1b6-f6dd7f355b2f"
+          "uuid": "4b5928aa-71bb-5d6b-abe6-5e7323f00c24"
         },
         {
           "body": "{\"company_size\": \"smb\", \"confidence\": 0.49, \"domain\": \"piedpiper.example\", \"industry\": \"technology\"}",
@@ -1336,7 +1336,7 @@
               "value": "application/json"
             }
           ],
-          "label": "piedpiper.example:slow-spike",
+          "label": "piedpiper.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -1350,7 +1350,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "6d435e0a-e572-52e3-8c3b-cb8dc5a1a625"
+          "uuid": "0764d61e-fd45-5020-8d77-e22bf252e038"
         }
       ],
       "streamingInterval": 0,
@@ -1408,7 +1408,7 @@
               "value": "1"
             }
           ],
-          "label": "stark.example:rate-limited",
+          "label": "stark.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -1429,7 +1429,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "5c8a8b59-b90f-593b-97c5-c6a5251b4445"
+          "uuid": "28b26809-6c7b-58a8-ac4b-f4a3e29a29a4"
         },
         {
           "body": "not-json{{{",
@@ -1447,7 +1447,7 @@
               "value": "application/json"
             }
           ],
-          "label": "stark.example:malformed-spike",
+          "label": "stark.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -1461,7 +1461,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "ca10e71a-05c0-57f9-add0-ab1e1f33ded0"
+          "uuid": "ca52c234-abd8-590e-919d-dd6de086b7f3"
         },
         {
           "body": "{\"company_size\": \"mid\", \"confidence\": 0.76, \"domain\": \"stark.example\", \"industry\": \"energy\"}",
@@ -1479,7 +1479,7 @@
               "value": "application/json"
             }
           ],
-          "label": "stark.example:slow-spike",
+          "label": "stark.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -1493,7 +1493,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "14a611cf-14d3-574e-8134-b341d6f300e4"
+          "uuid": "690eb032-23fd-55b1-81e6-49f8beb5e803"
         }
       ],
       "streamingInterval": 0,
@@ -1551,7 +1551,7 @@
               "value": "1"
             }
           ],
-          "label": "wayne.example:rate-limited",
+          "label": "wayne.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -1572,7 +1572,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "3a3c7909-41a7-5554-b795-f2eacf3d4089"
+          "uuid": "db4fb956-13e2-5257-b7f8-0cacbf5999fc"
         },
         {
           "body": "not-json{{{",
@@ -1590,7 +1590,7 @@
               "value": "application/json"
             }
           ],
-          "label": "wayne.example:malformed-spike",
+          "label": "wayne.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -1604,7 +1604,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "872a554c-bcd5-5a64-8242-a7c1fcfbd7cc"
+          "uuid": "fb9ecdc6-ade4-5e7b-9b51-421c9865c616"
         },
         {
           "body": "{\"company_size\": \"enterprise\", \"confidence\": 0.91, \"domain\": \"wayne.example\", \"industry\": \"finance\"}",
@@ -1622,7 +1622,7 @@
               "value": "application/json"
             }
           ],
-          "label": "wayne.example:slow-spike",
+          "label": "wayne.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -1636,7 +1636,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "7de52777-f50f-5f8e-a7ad-bd53fb305509"
+          "uuid": "aa17008f-fd76-500f-a9a5-03baa420d2d3"
         }
       ],
       "streamingInterval": 0,
@@ -1694,7 +1694,7 @@
               "value": "1"
             }
           ],
-          "label": "cyberdyne.example:rate-limited",
+          "label": "cyberdyne.example:spike-rate-limited",
           "latency": 0,
           "rules": [
             {
@@ -1715,7 +1715,7 @@
           "rulesOperator": "AND",
           "sendFileAsBody": false,
           "statusCode": 429,
-          "uuid": "fdab87c9-2fdf-5ac5-8117-df47ca894eb8"
+          "uuid": "fc6dfba6-d115-5aca-b1dd-68c2cfb0844d"
         },
         {
           "body": "not-json{{{",
@@ -1733,7 +1733,7 @@
               "value": "application/json"
             }
           ],
-          "label": "cyberdyne.example:malformed-spike",
+          "label": "cyberdyne.example:spike-malformed",
           "latency": 0,
           "rules": [
             {
@@ -1747,7 +1747,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "8aa87421-8dab-5c00-9180-e7ef4703298c"
+          "uuid": "614cb5cd-2e8b-58e9-b7f4-f18c37eb2331"
         },
         {
           "body": "{\"company_size\": \"smb\", \"confidence\": 0.63, \"domain\": \"cyberdyne.example\", \"industry\": \"software\"}",
@@ -1765,7 +1765,7 @@
               "value": "application/json"
             }
           ],
-          "label": "cyberdyne.example:slow-spike",
+          "label": "cyberdyne.example:spike-slow",
           "latency": 1500,
           "rules": [
             {
@@ -1779,7 +1779,7 @@
           "rulesOperator": "OR",
           "sendFileAsBody": false,
           "statusCode": 200,
-          "uuid": "39eee0f3-651b-5997-ba7e-45a055b8ed87"
+          "uuid": "f237a648-c705-5e22-9d57-6db6cc9c2512"
         }
       ],
       "streamingInterval": 0,

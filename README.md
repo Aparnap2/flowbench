@@ -87,6 +87,7 @@ reports/              generated JSON/Markdown reports (samples committed)
 - [`docs/operations/workload.md`](./docs/operations/workload.md) — deterministic dataset generation and manifest semantics
 - [`docs/operations/crm-simulator.md`](./docs/operations/crm-simulator.md) — CRM upsert/read-back contract, last-write-wins, audit semantics
 - [`docs/operations/call-logging.md`](./docs/operations/call-logging.md) — simulator request-log ingestion, idempotency, fault taxonomy
+- [`docs/operations/fault-engine.md`](./docs/operations/fault-engine.md) — scenario registry, deterministic selection, fault lifecycle
 
 ## Data and security
 

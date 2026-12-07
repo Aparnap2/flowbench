@@ -1,0 +1,517 @@
+{
+  "callbacks": [],
+  "cors": true,
+  "data": [],
+  "endpointPrefix": "",
+  "folders": [],
+  "headers": [
+    {
+      "key": "Content-Type",
+      "value": "application/json"
+    }
+  ],
+  "hostname": "",
+  "lastMigration": 33,
+  "latency": 0,
+  "name": "flowbench-enrichment-persistent-outage",
+  "port": 8080,
+  "proxyHost": "",
+  "proxyMode": false,
+  "proxyRemovePrefix": false,
+  "proxyReqHeaders": [],
+  "proxyResHeaders": [],
+  "rootChildren": [
+    {
+      "type": "route",
+      "uuid": "25ad61e9-d557-5eea-afbd-723cddcd3fd1"
+    },
+    {
+      "type": "route",
+      "uuid": "f6be3547-f026-51b4-a33d-61499683d83e"
+    },
+    {
+      "type": "route",
+      "uuid": "020e6992-0fe1-5c78-890b-fbab1ec064e8"
+    },
+    {
+      "type": "route",
+      "uuid": "9ee6fb9d-1c53-5b55-8565-70b976e0188b"
+    },
+    {
+      "type": "route",
+      "uuid": "f56422bb-6055-5df4-a267-4ff45e10f76d"
+    },
+    {
+      "type": "route",
+      "uuid": "7b2dc792-8429-5174-ac99-8f34d76a2875"
+    },
+    {
+      "type": "route",
+      "uuid": "4271e43f-7d1b-5ba5-a068-9aaaa36c776b"
+    },
+    {
+      "type": "route",
+      "uuid": "7321bc0f-3a55-57b4-afef-83ff5a8fcbdb"
+    },
+    {
+      "type": "route",
+      "uuid": "3328bf9d-8fce-5686-90c6-b03635e377c8"
+    },
+    {
+      "type": "route",
+      "uuid": "125ddf23-bdfb-5a05-a42b-839ea11fb2cf"
+    },
+    {
+      "type": "route",
+      "uuid": "2baeba13-7995-53c5-8289-219ea972e36a"
+    },
+    {
+      "type": "route",
+      "uuid": "d55bb14a-6aa4-5654-940d-0cbd2fabf881"
+    }
+  ],
+  "routes": [
+    {
+      "documentation": "Fixed catalogue enrichment for acme.example.",
+      "endpoint": "enrich/acme.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "acme.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "e33953ea-47a3-5495-ba2a-31b42bc114ba"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "25ad61e9-d557-5eea-afbd-723cddcd3fd1"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for riverstone.example.",
+      "endpoint": "enrich/riverstone.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "riverstone.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "12b7050d-2903-57e0-9190-625cd8d4367d"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "f6be3547-f026-51b4-a33d-61499683d83e"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for bluepeak.example.",
+      "endpoint": "enrich/bluepeak.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "bluepeak.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "00f127cb-f5d6-56bb-8ce6-82621733f155"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "020e6992-0fe1-5c78-890b-fbab1ec064e8"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for competitor.example.",
+      "endpoint": "enrich/competitor.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "competitor.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "b40dbee2-eb6c-5869-aabd-4c90e3107566"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "9ee6fb9d-1c53-5b55-8565-70b976e0188b"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for globex.example.",
+      "endpoint": "enrich/globex.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "globex.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "4546b667-1cee-50b6-879b-511e64625466"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "f56422bb-6055-5df4-a267-4ff45e10f76d"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for initech.example.",
+      "endpoint": "enrich/initech.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "initech.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "6a419d53-3355-58fc-a2ea-24924ab24b4d"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "7b2dc792-8429-5174-ac99-8f34d76a2875"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for umbrella.example.",
+      "endpoint": "enrich/umbrella.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "umbrella.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "7d2e0906-a409-55e4-bf77-563ff68e3730"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "4271e43f-7d1b-5ba5-a068-9aaaa36c776b"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for hooli.example.",
+      "endpoint": "enrich/hooli.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "hooli.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "51d52db5-5fc0-504d-9e22-9a69235bb2ad"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "7321bc0f-3a55-57b4-afef-83ff5a8fcbdb"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for piedpiper.example.",
+      "endpoint": "enrich/piedpiper.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "piedpiper.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "e655ba63-e5bc-5299-98b2-72fe2bc5b38c"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "3328bf9d-8fce-5686-90c6-b03635e377c8"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for stark.example.",
+      "endpoint": "enrich/stark.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "stark.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "97fe3eb2-9efe-597e-98de-90a7f0c4c65f"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "125ddf23-bdfb-5a05-a42b-839ea11fb2cf"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for wayne.example.",
+      "endpoint": "enrich/wayne.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "wayne.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "697e7806-f242-5956-bb3e-2242c7e67a4a"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "2baeba13-7995-53c5-8289-219ea972e36a"
+    },
+    {
+      "documentation": "Fixed catalogue enrichment for cyberdyne.example.",
+      "endpoint": "enrich/cyberdyne.example",
+      "method": "get",
+      "responseMode": null,
+      "responses": [
+        {
+          "body": "{\"error\": \"enrichment_unavailable\"}",
+          "bodyType": "INLINE",
+          "callbacks": [],
+          "crudKey": "id",
+          "databucketID": "",
+          "default": true,
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "filePath": "",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "label": "cyberdyne.example:persistent-outage",
+          "latency": 0,
+          "rules": [],
+          "rulesOperator": "OR",
+          "sendFileAsBody": false,
+          "statusCode": 503,
+          "uuid": "3f6251fc-7138-5b94-a9c0-4776ca60c134"
+        }
+      ],
+      "streamingInterval": 0,
+      "streamingMode": null,
+      "type": "http",
+      "uuid": "d55bb14a-6aa4-5654-940d-0cbd2fabf881"
+    }
+  ],
+  "tlsOptions": {
+    "caPath": "",
+    "certPath": "",
+    "enabled": false,
+    "keyPath": "",
+    "passphrase": "",
+    "pfxPath": "",
+    "type": "CERT"
+  },
+  "uuid": "cb4b7ff8-c8bf-5b81-a770-9ac5acacb901"
+}

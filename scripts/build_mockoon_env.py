@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Mockoon environment files from the fixed enrichment catalogue (3.1).
+"""Build Mockoon environment files from the fixed enrichment catalogue (3.1/3.5).
 
 Deterministic: fixed UUIDv5 identifiers, catalogue order preserved from
 ``domains.json``, canonical JSON output. Re-running reproduces the
@@ -12,12 +12,16 @@ catalogue domain with the exact contract payload, plus header-rule
 responses (429 / malformed / slow) layered on each route. See
 ``docs/operations/mockoon-spike.md``.
 
-Modes:
-* ``none`` — per-domain routes; spike-probe rule responses keyed on
-  ``X-FlowBench-*`` headers (rate-limit / malformed / slow).
-* ``rate-limit`` — scenario environment where attempts 1-2 for any event
-  receive ``429`` and attempt 3 falls through to the catalogue (restart
-  switching proof; production scenario envs are finalized in task 3.x).
+Scenario environments (fault configs in ``configs/faults``):
+
+* ``none`` — catalogue routes + spike-probe rule responses keyed on
+  ``X-FlowBench-Scenario`` (rate-limit / malformed / slow).
+* ``rate-limit`` — attempt 1 → 429 + Retry-After (config fail_attempts=1).
+* ``temp-outage`` — attempts 1-2 → 503 (config fail_attempts=2).
+* ``timeout`` — attempt 1 delayed 5000 ms (config delay_ms), then catalogue.
+* ``malformed`` — attempts 1-2 → invalid JSON (initial + one retry;
+  the conforming degraded expectation per 1.3/H7).
+* ``persistent-outage`` — every attempt → 503 (config always_fail).
 
 Default responses carry the profile enrichment latency (25 ms, small
 profile) so configured latency is observable end-to-end (0.5).
@@ -38,6 +42,7 @@ ENVIRONMENTS_DIR = REPO_ROOT / "mockoon" / "environments"
 _NAMESPACE = uuid.UUID("9f1c2a4e-6b3d-4e5f-8a7b-1c2d3e4f5a6b")
 DEFAULT_LATENCY_MS = 25
 SLOW_LATENCY_MS = 1500
+SCENARIOS = ("none", "rate-limit", "temp-outage", "timeout", "malformed", "persistent-outage")
 
 
 def _uuid(key: str) -> str:
@@ -87,61 +92,114 @@ def _header_rule(header: str, value: str, operator: str = "equals") -> dict[str,
     }
 
 
-def _rate_limited_response(domain: str, scenario: str) -> dict[str, Any]:
-    rules = [_header_rule("X-FlowBench-Attempt", "^[12]$", "regex")]
+def _fault_responses(domain: str, payload: str, scenario: str) -> list[dict[str, Any]]:
+    """Scenario fault responses for one domain route (default excluded)."""
     if scenario == "none":
-        rules.insert(0, _header_rule("X-FlowBench-Scenario", "rate-limit-spike"))
-        operator = "AND"
-    else:
-        operator = "OR"
-    return _response(
-        f"{domain}:rate-limited",
-        body='{"error": "rate_limited"}',
-        status=429,
-        default=False,
-        headers=[
-            {"key": "Content-Type", "value": "application/json"},
-            {"key": "Retry-After", "value": "1"},
-        ],
-        rules=rules,
-        rules_operator=operator,
-    )
-
-
-def _domain_route(item: dict[str, Any], scenario: str) -> dict[str, Any]:
-    domain = str(item["domain"])
-    payload = json.dumps(item, ensure_ascii=False, sort_keys=True)
-    responses = [
-        _response(
-            f"{domain}:catalogue",
-            body=payload,
-            status=200,
-            default=True,
-            latency=DEFAULT_LATENCY_MS,
-        ),
-        _rate_limited_response(domain, scenario),
-    ]
-    if scenario == "none":
-        responses.append(
+        return [
             _response(
-                f"{domain}:malformed-spike",
+                f"{domain}:spike-rate-limited",
+                body='{"error": "rate_limited"}',
+                status=429,
+                default=False,
+                headers=[
+                    {"key": "Content-Type", "value": "application/json"},
+                    {"key": "Retry-After", "value": "1"},
+                ],
+                rules=[
+                    _header_rule("X-FlowBench-Scenario", "rate-limit-spike"),
+                    _header_rule("X-FlowBench-Attempt", "^[12]$", "regex"),
+                ],
+                rules_operator="AND",
+            ),
+            _response(
+                f"{domain}:spike-malformed",
                 body="not-json{{{",
                 status=200,
                 default=False,
                 rules=[_header_rule("X-FlowBench-Scenario", "malformed-spike")],
                 disable_templating=True,
-            )
-        )
-        responses.append(
+            ),
             _response(
-                f"{domain}:slow-spike",
+                f"{domain}:spike-slow",
                 body=payload,
                 status=200,
                 default=False,
                 latency=SLOW_LATENCY_MS,
                 rules=[_header_rule("X-FlowBench-Scenario", "slow-spike")],
+            ),
+        ]
+    if scenario == "rate-limit":
+        return [
+            _response(
+                f"{domain}:rate-limited",
+                body='{"error": "rate_limited"}',
+                status=429,
+                default=False,
+                headers=[
+                    {"key": "Content-Type", "value": "application/json"},
+                    {"key": "Retry-After", "value": "1"},
+                ],
+                rules=[_header_rule("X-FlowBench-Attempt", "^1$", "regex")],
             )
-        )
+        ]
+    if scenario == "temp-outage":
+        return [
+            _response(
+                f"{domain}:temp-outage",
+                body='{"error": "enrichment_unavailable"}',
+                status=503,
+                default=False,
+                rules=[_header_rule("X-FlowBench-Attempt", "^[12]$", "regex")],
+            )
+        ]
+    if scenario == "timeout":
+        return [
+            _response(
+                f"{domain}:timeout",
+                body=payload,
+                status=200,
+                default=False,
+                latency=5000,
+                rules=[_header_rule("X-FlowBench-Attempt", "^1$", "regex")],
+            )
+        ]
+    if scenario == "malformed":
+        return [
+            _response(
+                f"{domain}:malformed",
+                body="not-json{{{",
+                status=200,
+                default=False,
+                rules=[_header_rule("X-FlowBench-Attempt", "^[12]$", "regex")],
+                disable_templating=True,
+            )
+        ]
+    return []  # persistent-outage: the default response itself is the fault
+
+
+def _domain_route(item: dict[str, Any], scenario: str) -> dict[str, Any]:
+    domain = str(item["domain"])
+    payload = json.dumps(item, ensure_ascii=False, sort_keys=True)
+    if scenario == "persistent-outage":
+        responses = [
+            _response(
+                f"{domain}:persistent-outage",
+                body='{"error": "enrichment_unavailable"}',
+                status=503,
+                default=True,
+            )
+        ]
+    else:
+        responses = [
+            _response(
+                f"{domain}:catalogue",
+                body=payload,
+                status=200,
+                default=True,
+                latency=DEFAULT_LATENCY_MS,
+            ),
+            *_fault_responses(domain, payload, scenario),
+        ]
     return {
         "uuid": _uuid(f"route:{domain}"),
         "type": "http",
@@ -156,7 +214,7 @@ def _domain_route(item: dict[str, Any], scenario: str) -> dict[str, Any]:
 
 
 def build_environment(scenario: str) -> dict[str, Any]:
-    if scenario not in ("none", "rate-limit"):
+    if scenario not in SCENARIOS:
         raise ValueError(f"unknown scenario env: {scenario!r}")
     catalogue = json.loads(CATALOGUE_PATH.read_text(encoding="utf-8"))
     routes = [_domain_route(item, scenario) for item in catalogue]
@@ -194,7 +252,7 @@ def build_environment(scenario: str) -> dict[str, Any]:
 
 def write_environments() -> dict[str, Path]:
     written: dict[str, Path] = {}
-    for scenario in ("none", "rate-limit"):
+    for scenario in SCENARIOS:
         env = build_environment(scenario)
         path = ENVIRONMENTS_DIR / f"{scenario}.json"
         path.parent.mkdir(parents=True, exist_ok=True)

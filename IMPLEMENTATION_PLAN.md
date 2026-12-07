@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 66 |
-| Completed | 19 |
+| Completed | 20 |
 | In progress | 0 |
-| Remaining | 47 |
+| Remaining | 46 |
 | Current milestone | **M1 — Contract, workload, simulator, verifier** |
-| Next task | **3.5 Deterministic fault engine** (dependency-ready; 4.3 interface frozen) |
-| Last commit | task 4.3 — verifier CLI + verification/v1 output |
+| Next task | **3.6 Simulator test suite** |
+| Last commit | task 3.5 — deterministic fault engine |
 
 Milestones:
 
@@ -137,6 +137,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D78 | CRM winner by business time, applied transactionally | `(received_at, event_id)` decides; `SELECT … FOR UPDATE` per (run_id, business_key) serializes races; audit row written in the same transaction for every decision incl. rejections. | Arrival-order wins would make outcomes scheduling-dependent and unreproducible; business-time LWW plus atomic audit gives deterministic convergence with a complete evidence trail. |
 | D79 | Ingestion dedupe by Mockoon transaction UUID | Migration 0007 adds `source_uuid` + partial unique index `(run_id, source_uuid)`; headerless transactions are skipped/counted; configured and observed latency stay in separate columns. | Idempotent paging makes completeness provable (known-count tests) without trusting implementation logs for cost or attempt history. |
 | D80 | Verifier dimensions + catalogue-paired expectations | Business/audit/telemetry reported separately; successful enrichment attempts pair with fixed-catalogue payloads by domain (request logs store no bodies); audit replayed through shared `decide()` mapping. | Keeps the oracle independent of the state it checks and prevents missing telemetry from masquerading as full verification. |
+| D81 | Fault selection is attempt-window deterministic | Enrichment/CRM faults key on (scenario, attempt) windows from frozen configs; seed stamps fault IDs/lifecycle provenance. Lifecycle evidence is controller-recorded in `bench.fault_events`. | Window rules make injected conditions identical under any scheduling/concurrency, which seed-only randomness over events would not guarantee; separating injection from recovery keeps both implementations measured against the same external conditions. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -551,9 +552,11 @@ Legend: `[ ]` TODO · `[~]` in progress · `[x]` done. Every task ends with gate
   - Test phase: INTEGRATION.
   - Depends: 3.1, 3.2.
 
-- [ ] **3.5 Deterministic fault engine**
+- [x] **3.5 Deterministic fault engine** — ✅ DONE
   - Scope: scenario registry; Mockoon env selection (restart); CRM fault hooks (`POST /admin/faults`, token-protected, local only); rules keyed on `event_id` + attempt; `fault_events` records.
-  - Acceptance: same `(scenario, seed)` → identical fault sequence; each of the 7 scenarios reproducible; CRM/enrichment fault ownership documented.
+  - Delivered: `benchmark/fault_engine.py` (registry over all 12 configs validated against `ScenarioKind`, pure `select_attempt_fault`/`plan_attempt_faults`, seed-stamped fault IDs, lifecycle persistence on `bench.fault_events`, CRM hook client), all six Mockoon scenario envs from the builder, CRM admin hooks (fail-closed token, delay/status rules scoped by run/event/attempt), `docs/operations/fault-engine.md`.
+  - Semantics (D81): attempt-window selection is event- and scheduling-independent (same conditions regardless of completion order); engine injects conditions only — recovery policy stays with implementations/profiles; lifecycle selected→activated→observed→cleared records controller-side evidence (dispatch/deadline/delivery), never inferred from simulator logs; activation cannot mutate workload, rules, or oracle.
+  - Evidence (2026-12-05): live probes per env (temp 503/503/200, persistent 503@attempt3, malformed verbatim, timeout client-timeout, rate-limit 429→200); CRM hook tests (injected 504 writes nothing but middleware-logs, delay lands after ≥300 ms, wrong token 401, unset token 503); lifecycle persistence on real PostgreSQL. 293 unit + 54 integration overall.
   - Test phase: INTEGRATION.
   - Depends: 3.1, 3.2, 3.4.
 
@@ -912,3 +915,4 @@ make test                                            # unit + integration
 | 2026-12-05 | Task 4.1 completed: independent verifier core. Read-only reconciliation of workload, CRM records/audit, and simulator request logs against the 1.3 oracle + catalogue-paired enrichment; audit replay via shared decide() mapping; five verdict statuses with business/audit/telemetry dimensions; verdict persistence via controller connection. 10 integration tests green. |
 | 2026-12-05 | Task 4.2 completed: verifier adversarial detection. Seven corruption classes added (duplicate create, wrong qualification, incomplete enrichment, unexpected side effect surfaced at report level, false success/impostor winner, missing audit write, cross-run leakage, unavailable-enrichment false success); every corruption flips the verdict with a named violation. 17 verifier tests green (282 unit + 45 integration overall). |
 | 2026-12-05 | Task 4.3 completed: verifier CLI + verification/v1. Canonical byte-stable JSON (schema_versioned, strict committed schema validated in tests), frozen exit codes 0/1/2 distinguishing acceptable / not-acceptable / no-report, manifest-hash checking, optional receipt evidence and controller-side persistence. Independent-consumer standard met: acceptability, every violation, and statuses are decidable from the JSON alone. 282 unit + 49 integration overall. |
+| 2026-12-05 | Task 3.5 completed: deterministic fault engine. Registry over all 12 frozen configs; pure attempt-window selection + seed-stamped fault IDs; all six Mockoon scenario envs generated and live-probed; token-protected CRM fault hooks (fail-closed) scoped by run/event/attempt; selected→activated→observed→cleared lifecycle persisted controller-side in bench.fault_events. 293 unit + 54 integration overall. |
