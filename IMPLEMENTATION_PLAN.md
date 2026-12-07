@@ -19,12 +19,12 @@ Build a reproducible benchmark that compares a self-hosted **n8n** workflow and 
 | Metric | Value |
 |---|---|
 | Total tasks | 69 |
-| Completed | 24 |
+| Completed | 25 |
 | In progress | 0 |
-| Remaining | 45 |
+| Remaining | 44 |
 | Current milestone | **M2 — Python implementation** |
-| Next task | **5.4 Recovery & escalation** (Phase 2) |
-| Last commit | task 5.3 — enrich/qualify/CRM pipeline |
+| Next task | **5.5 Prometheus metrics** (Phase 2) |
+| Last commit | task 5.4 — recovery sweep and escalation |
 
 Milestones:
 
@@ -142,6 +142,7 @@ The first draft of this plan had 8 blocking defects. They are now encoded in the
 | D83 | Python is validated end to end before n8n workflow logic starts | Gates P1/P2 in the sequencing section: Python must pass 5.8, n8n must pass 6.8, before comparative execution. Only infrastructure (6.1) and analysis (8.1) may run in parallel. Contract/oracle/budget/fault changes are methodology changes, never implementation conveniences. | A reference implementation exercised against the frozen contracts gives the harness a known-good subject, but validating it before building the second implementation prevents the first from silently becoming the de facto rulebook. Serial gates keep benchmark bias out of the measurement path. |
 | D84 | Adapter timeout and retry composition | A required event-level `Deadline` (profile `total_ms`) is shared by enrichment and CRM; per-phase connect/read and the per-attempt cap are reduced by the remaining budget, and no attempt or backoff starts after it. Backoff jitter is deterministic (SHA-256 of adapter/correlation/retry number). HTTP attempt numbers increment and may be offset by the worker claim generation so a redelivery does not replay attempt 1 faults. CRM `409` is a business outcome, never a transport retry. | Prevents each adapter/attempt from receiving a fresh budget that exceeds the frozen event budget; making the deadline required prevents a caller from silently resetting it; makes backoff reproducible across processes; lets the frozen attempt-window faults apply identically to both implementations; and preserves the single-business-effect guarantee when a response is lost. |
 | D85 | Pipeline outcome semantics | Enrichment success → frozen `qualify()` → `qualified`/`not_qualified` row, `SUCCESS`. Unavailable/permanently rejected enrichment → degraded `needs_review` row **and** `ESCALATED`; never a verified outcome. CRM `stale_write` → `SUCCESS` (CRM business time is authoritative). CRM `conflicting_duplicate` → `FAILED`. CRM transport failure → `RETRY` within the worker's bounded generations. The CRM record projection is produced by the implementation and pinned to the independent oracle by tests; the oracle is never imported by production code. One `app.execution_records` row per claim generation records status, window, error class, and recovery action. | Makes the degraded path observable and non-verifiable instead of silently successful; keeps the oracle independent while preventing record drift; gives crash/latency evidence a durable home; and leaves persistent-failure escalation to 5.4 rather than conflating a transport error with a business outcome. |
+| D86 | Recovery and escalation boundary | The startup sweep escalates only an **open** receipt with **no live claim** whose durable generation counter already reached `max_attempts`; an unexpired claim is untouched even on its last generation. Retry exhaustion maps to `escalated` (`retry_exhausted`), while non-retryable business outcomes stay `failed`. Escalation writes execution state and the terminal receipt in one transaction. | Exhaustion is a durable fact, not an inference from logs, so a restart reaches the same decision; a live claim may still converge and must not be pre-empted; and conflating an operational escalation with a business rejection would break the verifier's classification and hide work that needs a human. |
 | D67 | Log redaction | Recursive key denylist for credentials and lead PII, plus DSN-password and `Bearer` token scrubbing in free text. Values become `[REDACTED]`; keys remain. | Prevents a credential or lead record reaching a report, log file, or agent transcript, without changing the record shape. |
 | D68 | CLI output is not logging | `flowbench/console.py` provides `out()`/`err()` for human CLI text; libraries and services use structlog. Ruff `T20` fails a bare `print(`. | Keeps one rule enforceable instead of a per-file exception list. |
 | D40 | Two-layer economics | Layer A (`cost-model.yaml`) is the deterministic measured ledger; Layer B (`real-world.yaml`) applies researched vendor prices and is always labelled modelled. | Keeps reproducibility and real-world relevance without mixing them. |
@@ -641,11 +642,12 @@ existing logs), docs, 0.6 repository hygiene, and the optional 3.3 stub.
   - Depends: 5.2, 0.4.
   - Evidence: `implementations/python/workflow/` (`record`, `runtime`, `store`, `processor`, `app`); 8 unit + 10 integration tests on real PostgreSQL with the real stateful CRM app and a frozen-contract enrichment double. The worker reaches the receipt terminal state end to end: success → verified row, exhausted/permanent enrichment → degraded `needs_review` row + receipt `escalated`. `qualify()` is imported; the 13-field CRM record projection is implementation-side and pinned to `ExpectedCrmRecord` by a unit test so the oracle stays independent. Concurrent deliveries produce one row with `created`+`duplicate` audit entries; repeat leads converge by business time and record `stale_write`; conflicting duplicates fail loudly. CRM transport failure returns `RETRY`, never a fabricated success. Attempt numbers continue across claim generations (`attempt_window_start`). Execution evidence lands in `app.execution_records`. Docs at `docs/operations/python-workflow.md`.
 
-- [ ] **5.4 Recovery & escalation**
+- [x] **5.4 Recovery & escalation** — ✅ DONE (2026-12-07)
   - Scope: startup sweep of incomplete states; redelivery handling; persistent failure → `escalated`, never false success; recovery metrics.
   - Acceptance: injected crash resumes; exhausted retries → escalated; verifier sees correct/absent state.
   - Test phase: INTEGRATION.
   - Depends: 5.3.
+  - Evidence: `PostgresReceiptStore.sweep_recovery()` returns a `RecoverySweep` (`escalated`, `claimable`, `active_claims`, `stale_claims`, `open_total`) and writes execution state + terminal receipt in one transaction; `RecoverySweeper` logs `recovery.swept`; the composed app sweeps before the worker starts. Retry exhaustion now completes `escalated` (`retry_exhausted`); business rejections still complete `failed`. 13 integration tests on real PostgreSQL: exhaustion escalated once and idempotently, active claim untouched even on the last generation, expired claim reclaimable, abandoned claim resumed by generation 2 with one terminal success, crashed final generation escalated rather than replayed, startup sweep in the composed app, terminal receipts untouched, business failure still `failed`. The escalated receipt plus absent CRM row are exactly the evidence the independent verifier consumes; the full verifier cross-check is gate 5.8. Docs updated in `python-workflow.md` and `python-ingestion.md`. 355 unit + 91 integration green.
 
 - [ ] **5.5 Prometheus metrics**
   - Scope: `/metrics` — counters (requests, retries, failures by class), histograms (latency), gauges (in-flight); run_id labels.
